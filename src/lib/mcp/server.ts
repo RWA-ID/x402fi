@@ -9,6 +9,7 @@ import { discoveryFeed, MAX_LIMIT } from "@/lib/server/discovery";
 import { listingBySlug, nativeBaseUrl } from "@/lib/server/queries";
 import { nativeUrl, probeNative } from "@/lib/server/native";
 import { priorsRecord } from "@/lib/server/priors";
+import { bump, later } from "@/lib/server/stats";
 import { handleGateway } from "@/lib/gateway/handle";
 import { matchService } from "@/lib/gateway/services";
 import { bazaarExtension } from "@/lib/x402/bazaar";
@@ -111,6 +112,8 @@ export function createServer(origin: string): McpServer {
     async ({ listing: slug }) => {
       const l = await listingBySlug(slug);
       if (!l || l.status !== "live") return fail(`No live listing "${slug}". Use search_services to find one.`);
+      // Agent reach for the seller's stats: one lookup of a live listing.
+      later(envAsync().then((e) => bump(e, l.id, "agent")));
       const base = await nativeBaseUrl(l);
       const live = l.services.filter((s) => s.status === "live");
       const [priors, ...endpoints] = await Promise.all([

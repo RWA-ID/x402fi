@@ -9,7 +9,7 @@ export default function Privacy() {
       <p>
         This policy explains what information {LEGAL.entity} (&ldquo;we&rdquo;) collects when you use {LEGAL.site} at{" "}
         {LEGAL.domain}, how we use it, and the choices you have. We designed {LEGAL.site} to need as little personal
-        information as possible: there are no accounts with names or passwords, and we run no advertising or analytics trackers.
+        information as possible: there are no accounts with names or passwords, and we run no advertising or third-party analytics trackers.
       </p>
 
       <H>Public by design: blockchain data</H>
@@ -24,6 +24,7 @@ export default function Privacy() {
         <li><strong>Wallet address and sign-in.</strong> When you sign in, we record your wallet address and keep a signed session cookie so you stay signed in. We do not receive your private keys.</li>
         <li><strong>Listing information</strong> you provide as a seller: service name and description, your API&rsquo;s URL, prices, payout wallet, payee name, and optional logo, website and X handle. Most of this is shown publicly; your API&rsquo;s URL and secret header are not.</li>
         <li><strong>Payment ledger.</strong> For each paid call: payer and payee wallet addresses, amount, transaction hash, the request path, status and timing. Sellers see the ledger for their own listings and can export it.</li>
+        <li><strong>Listing stats.</strong> We count, per listing and day, how often its page is viewed, how many different visitors view it, how often Try it is pressed and how often agents look it up over MCP. Sellers see these counts for their own listings. To count a visitor once a day we keep a hash of the IP address and browser with a random value that changes every day; the hashes and those values are deleted after two days, so a visitor cannot be followed from one day to the next. No cookie is set and no IP address is stored for this.</li>
         <li><strong>Technical data.</strong> Our hosting provider (Cloudflare) processes IP addresses, request metadata and logs to deliver and protect the Service. We use these only for security, debugging and abuse prevention.</li>
         <li><strong>Email.</strong> If you write to <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>, we receive your email address and message.</li>
       </ul>
@@ -31,7 +32,7 @@ export default function Privacy() {
       <H>What we do not collect</H>
       <ul>
         <li>No names, phone numbers, government IDs or payment card details are required to use {LEGAL.site}.</li>
-        <li>No advertising cookies, analytics trackers or cross-site tracking. Listing logos are fetched by our servers, so viewing a listing does not contact the seller&rsquo;s servers from your browser.</li>
+        <li>No advertising cookies, third-party analytics trackers or cross-site tracking. Listing logos are fetched by our servers, so viewing a listing does not contact the seller&rsquo;s servers from your browser.</li>
       </ul>
 
       <H>Cookies and local storage</H>

@@ -12,6 +12,7 @@ import { ResponseCard, type PaidResponse } from "@/components/ResponseCard";
 import { buildTryUrl, fileError, formatBytes, jsonBodyError, tryFields, validateField, type TryField } from "@/lib/tryit-fields";
 import { TokenField, useStockTokens } from "@/components/TokenField";
 import { byAddress, bySymbol, isTickerKey, isTokenAddressKey, type StockToken } from "@/lib/stock-tokens";
+import { track } from "@/components/TrackView";
 
 /**
  * Which fields get the Stock Token picker: a ticker parameter whose example is a known Stock
@@ -33,7 +34,9 @@ type Line = { t: string; tone?: "ok" | "bad" | "dim" };
  * buyer pays the seller directly; the wallet is only asked to sign if the live 402 pays `payTo`,
  * the wallet the listing was published with.
  */
-export function TryIt({ slug, method, pathAndQuery, params, exampleBody, acceptsFile, pricing, priceLabel, nameEntry, onPaid, popup = true, native }: {
+export function TryIt({ slug, method, pathAndQuery, params, exampleBody, acceptsFile, pricing, priceLabel, nameEntry, onPaid, popup = true, native, countTry = true }: {
+  /** Count presses in the listing's stats (off for the seller wizard's own name registration). */
+  countTry?: boolean;
   slug: string; method: string; pathAndQuery: string; pricing: "free" | "fixed" | "quote" | "contract"; priceLabel: string;
   /** The example's query parameters: each becomes an editable field, pre-filled with the example value. */
   params?: Record<string, string>;
@@ -98,6 +101,7 @@ export function TryIt({ slug, method, pathAndQuery, params, exampleBody, accepts
     }
     const bodyErr = fileMode ? fileError(file) : hasBody ? jsonBodyError(jsonBody) : null;
     if (bodyErr) { setLog([{ t: bodyErr, tone: "bad" }]); return; }
+    if (countTry) track(slug, "try");
     const base = native ? `/api/try-native/${native.serviceId}` : `/g/${slug}`;
     const url = nameEntry
       ? `${base}${pathAndQuery}/${encodeURIComponent(name.trim().toLowerCase())}`

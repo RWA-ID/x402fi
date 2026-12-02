@@ -16,6 +16,7 @@ import { addressUrl } from "@/lib/chains";
 import { PayeeBadge } from "@/components/PayeeBadge";
 import { ReviewBadge, ReviewCard } from "@/components/ReviewBadge";
 import { TryIt } from "./TryIt";
+import { TrackView } from "@/components/TrackView";
 import { listingProfile } from "@/lib/server/profile";
 import { ListingLogo } from "@/components/ListingLogo";
 import { parseContractConfig } from "@/lib/x402/contract";
@@ -92,6 +93,7 @@ export default async function ListingPage({ params }: P) {
   return (
     <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
       <Link href="/market" className="text-sm text-ink-3 hover:text-ink">← Marketplace</Link>
+      <TrackView slug={l.slug} />
       <div className="mt-6 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
         <div className="min-w-0">
           <p className="eyebrow">{l.category}</p>

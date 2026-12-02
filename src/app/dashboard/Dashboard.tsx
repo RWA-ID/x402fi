@@ -9,7 +9,7 @@ import { IdentityStep } from "@/app/sell/new/IdentityStep";
 import { EndpointsEditor } from "./EndpointsEditor";
 import { ReviewPanel, type DashEndpoint } from "./ReviewPanel";
 
-interface L { id: string; slug: string; name: string; status: "draft" | "live" | "paused"; priceAtomic: string; payTo: string; identityName: string | null; upstreamUrl: string; native: boolean; logoUrl: string | null; websiteUrl: string | null; xHandle: string | null; revenueAtomic: string; calls: number; missingExamples?: string[] }
+interface L { id: string; slug: string; name: string; status: "draft" | "live" | "paused"; priceAtomic: string; payTo: string; identityName: string | null; upstreamUrl: string; native: boolean; logoUrl: string | null; websiteUrl: string | null; xHandle: string | null; revenueAtomic: string; calls: number; missingExamples?: string[]; reach30?: { views: number; visitors: number; tries: number; agents: number } }
 interface P { id: string; listingId: string; serviceId: string | null; payer: string; amountAtomic: string; status: string; txHash: string | null; error: string | null; createdAt: number; requestPath: string }
 interface Data { endpoints: DashEndpoint[]; listings: L[]; payments: P[]; serviceNames: Record<string, string>; daily: { day: string; revenueAtomic: string; calls: number }[]; totals: { revenueAtomic: string; calls: number; failed: number } }
 
@@ -161,6 +161,7 @@ function ListingRow({ l, endpoints, patch, notify, reload }: { l: L; endpoints: 
             <span className="text-sm capitalize text-ink-3">{l.status}</span>
           </div>
           <p className="mt-1 font-mono text-xs text-ink-3">/g/{l.slug} · {l.calls} paid · {formatUsd(l.revenueAtomic)}</p>
+          {l.reach30 && <p className="mt-1 text-xs text-ink-3">Last 30 days: {plural(l.reach30.views, "page view")} · {plural(l.reach30.visitors, "visitor")} · {plural(l.reach30.tries, "Try it press", "Try it presses")} · {plural(l.reach30.agents, "agent lookup")}</p>}
           <p className="mt-1 font-mono text-xs text-ink-3">payout {l.payTo.slice(0, 8)}…{l.payTo.slice(-6)} · {l.identityName ?? "no named payee"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -275,4 +276,8 @@ function DailyChart({ daily }: { daily: Data["daily"] }) {
       ) : <p className="mt-3 text-sm text-ink-3">No paid calls yet. Share your paid URL or try your own listing.</p>}
     </section>
   );
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
 }

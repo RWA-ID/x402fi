@@ -3,6 +3,8 @@ import { listings, payments, reviews, services } from "@/db/schema";
 import { reviewTarget } from "@/lib/reviews";
 import { db, envAsync } from "@/lib/server/env";
 import { currentSeller } from "@/lib/server/session";
+import { reachSince } from "@/lib/server/stats";
+import { EMPTY_REACH, statDay } from "@/lib/stats";
 
 export async function GET() {
   const seller = await currentSeller();
@@ -40,6 +42,9 @@ export async function GET() {
       .groupBy(payments.listingId),
   ]);
   const per = new Map(perListing.map((p) => [p.id, p]));
+  // Reach over the same 30 days: views, unique visitors, Try it presses, agent lookups (lib/stats).
+  const e = await envAsync();
+  const reach = await reachSince(e, ids, statDay(Date.now() - 29 * 86_400_000)).catch(() => new Map());
   const svc = await d
     .select({ id: services.id, name: services.name, listingId: services.listingId, pricing: services.pricing, status: services.status, exampleResponse: services.exampleResponse, method: services.method, path: services.path })
     .from(services)
@@ -73,7 +78,7 @@ export async function GET() {
   return Response.json({
     endpoints,
     serviceNames: Object.fromEntries(svc.map((s) => [s.id, s.name])),
-    listings: mine.map(({ upstreamSecret: _s, textScan: _t, ...l }) => ({ ...l, native: native(l.id), revenueAtomic: String(per.get(l.id)?.revenue ?? 0), calls: per.get(l.id)?.calls ?? 0, missingExamples: missing.get(l.id) ?? [] })),
+    listings: mine.map(({ upstreamSecret: _s, textScan: _t, ...l }) => ({ ...l, native: native(l.id), revenueAtomic: String(per.get(l.id)?.revenue ?? 0), calls: per.get(l.id)?.calls ?? 0, missingExamples: missing.get(l.id) ?? [], reach30: reach.get(l.id) ?? EMPTY_REACH })),
     payments: recent.map(({ deliveryScan: _d, ...p }) => p),
     daily: daily.map((r) => ({ day: r.day, revenueAtomic: String(r.revenue ?? 0), calls: r.calls ?? 0 })),
     totals: { revenueAtomic: String(totals[0]?.revenue ?? 0), calls: totals[0]?.calls ?? 0, failed: totals[0]?.failed ?? 0 },

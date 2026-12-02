@@ -187,6 +187,38 @@ export const reviewEvents = sqliteTable(
   (t) => [index("review_events_service_idx").on(t.serviceId, t.createdAt)],
 );
 
+/**
+ * Daily counts per listing (see lib/stats): page views, unique visitors, Try it presses and
+ * agent lookups over MCP. Counts only, no visitor data. Paid calls live in `payments`.
+ */
+export const listingStats = sqliteTable(
+  "listing_stats",
+  {
+    listingId: text("listing_id").notNull().references(() => listings.id),
+    /** Start of the UTC day, unix seconds. */
+    day: integer("day").notNull(),
+    /** view | visitor | try | agent */
+    event: text("event").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.listingId, t.day, t.event] })],
+);
+
+/**
+ * Today's and yesterday's visitor keys, only to count unique visitors. A key is a hash of the
+ * IP and user agent with a salt that changes every UTC day; keys and salts are deleted after
+ * two days, so nobody (including x402Fi) can follow a visitor across days.
+ */
+export const listingVisitors = sqliteTable(
+  "listing_visitors",
+  {
+    listingId: text("listing_id").notNull(),
+    day: integer("day").notNull(),
+    visitor: text("visitor").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.listingId, t.day, t.visitor] })],
+);
+
 export type Listing = typeof listings.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
