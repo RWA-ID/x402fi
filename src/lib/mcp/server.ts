@@ -525,7 +525,14 @@ async function completeNative(prepared: NativePreparedCall, signature: string, o
       note: "Settled by the seller, so x402Fi has no receipt for it; the transaction is the record.",
     });
   }
-  const why = sendError ?? `the seller answered HTTP ${res?.status}`;
+  // A seller refusing a payment usually answers 402 again, with its reason in the
+  // PAYMENT-REQUIRED header (`error`), not the body (Bucks sends `{}`, 2026-12-05).
+  const refusedHeader = res?.status === 402 ? res.headers.get("PAYMENT-REQUIRED") : null;
+  const refused = refusedHeader ? (() => { try { return decodeHeader<{ error?: unknown; reason?: unknown }>(refusedHeader); } catch { return null; } })() : null;
+  const refusedReason = refused ? String(refused.reason ?? refused.error ?? "").slice(0, 200) : "";
+  const why = sendError ?? (res?.status === 402
+    ? `the seller refused the payment${refusedReason ? ` (${refusedReason})` : ""}`
+    : `the seller answered HTTP ${res?.status}`);
   const sellerSaid = res ? (await res.text().catch(() => "")).slice(0, 500) : "";
   return fail(
     `The call did not complete: ${why}. Charged: ${charged}.${used === true ? ` The seller settled the payment${tx ? ` (${txUrl(tx)})` : ""}; ask the seller about the missing response.` : ""} Do not sign a new authorization for the same call before ${expires} unless the user accepts paying twice.` +
