@@ -41,7 +41,7 @@ export async function GET(req: Request) {
   ]);
 
   let owner: string | null = null;
-  if (name.endsWith(".hoodfi.eth") && name.split(".").length === 3) {
+  if (name.endsWith(".hoodfi.eth")) { // any depth: subnames are tokens in the same registry
     owner = await robinhoodClient(await envAsync())
       .readContract({ address: HOODFI_REGISTRY, abi: ownerAbi, functionName: "ownerOf", args: [BigInt(namehash(name))] })
       .then((a) => getAddress(a))
