@@ -70,25 +70,33 @@ export function nativeAccept(q: NativeQuote, url: string, description: string): 
 
 type Accept = { scheme?: string; network?: string; amount?: string; maxAmountRequired?: string; payTo?: string; asset?: string; description?: string; maxTimeoutSeconds?: unknown };
 
+/** The `exact` USDG-on-Robinhood-Chain option of a 402's accepts, exactly as the seller wrote it. */
+export function usdgAccept<T extends Accept>(accepts: T[]): T | undefined {
+  return accepts.find(
+    (a) => a.scheme === "exact" && ROBINHOOD_NAMES.has(String(a.network)) && typeof a.asset === "string" && isAddress(a.asset) && isAddressEqual(a.asset as `0x${string}`, USDG.address),
+  );
+}
+
+/** A seller's 402 body or PAYMENT-REQUIRED header, decoded; null when neither is readable. */
+export function readNative402(paymentRequiredHeader: string | null, bodyText: string): { x402Version?: number; accepts?: Accept[]; resource?: { url?: string; description?: string; mimeType?: string }; extensions?: Record<string, unknown> } | null {
+  if (paymentRequiredHeader) {
+    try { return decodeHeader(paymentRequiredHeader); } catch { /* fall back to the body */ }
+  }
+  try { return JSON.parse(bodyText); } catch { return null; }
+}
+
 /**
  * Parses a seller's response to an unpaid request. Pure: takes the status, the
  * PAYMENT-REQUIRED header (if any) and the body text.
  */
 export function parseNative402(status: number, paymentRequiredHeader: string | null, bodyText: string): NativeProbe {
   if (status !== 402) return { ok: false, reason: `expected HTTP 402 for an unpaid request, got ${status}` };
-  let pr: { x402Version?: number; accepts?: Accept[]; resource?: { description?: string }; extensions?: Record<string, unknown> } | null = null;
-  if (paymentRequiredHeader) {
-    try { pr = decodeHeader(paymentRequiredHeader); } catch { /* fall back to the body */ }
-  }
-  if (!pr) {
-    try { pr = JSON.parse(bodyText); } catch { return { ok: false, reason: "the 402 carries no readable payment requirements" }; }
-  }
-  if (!pr || !Array.isArray(pr.accepts) || pr.accepts.length === 0) return { ok: false, reason: "the 402 lists no payment options (accepts)" };
+  const pr = readNative402(paymentRequiredHeader, bodyText);
+  if (!pr) return { ok: false, reason: "the 402 carries no readable payment requirements" };
+  if (!Array.isArray(pr.accepts) || pr.accepts.length === 0) return { ok: false, reason: "the 402 lists no payment options (accepts)" };
   const version = pr.x402Version === 1 ? 1 : 2;
   const networks = Array.from(new Set(pr.accepts.map((a) => String(a.network ?? "")).filter(Boolean)));
-  const usdg = pr.accepts.find(
-    (a) => a.scheme === "exact" && ROBINHOOD_NAMES.has(String(a.network)) && typeof a.asset === "string" && isAddress(a.asset) && isAddressEqual(a.asset as `0x${string}`, USDG.address),
-  );
+  const usdg = usdgAccept(pr.accepts);
   if (!usdg) return { ok: false, reason: "no `exact` USDG payment on Robinhood Chain in the 402" };
   const amount = String(usdg.amount ?? usdg.maxAmountRequired ?? "");
   if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) return { ok: false, reason: "the USDG option has no valid amount" };

@@ -9,15 +9,18 @@
  *     here is trusted for money.
  * Pure: no I/O, so every rule is unit-tested.
  */
-import { getAddress, isAddress, type Address, type Hex } from "viem";
+import { getAddress, isAddress, isAddressEqual, recoverTypedDataAddress, type Address, type Hex } from "viem";
 import { ROBINHOOD_CHAIN_ID, USDG } from "@/lib/chains";
-import { transferWithAuthorizationTypes } from "@/lib/x402/eip712";
+import { transferWithAuthorizationTypes, usdgDomain } from "@/lib/x402/eip712";
+import { HEADERS } from "@/lib/x402/encoding";
 import type { Authorization, PaymentPayload, PaymentRequired, PaymentRequirements } from "@/lib/x402/types";
 
 /** How long the buyer has to sign and send: room for a wallet app's approval step. */
 export const SIGNING_WINDOW_SECONDS = 900;
 
 export interface PreparedCall {
+  /** Absent on calls prepared by MCP 0.2.0: those are gateway calls. */
+  kind?: "gateway";
   url: string;
   method: string;
   body?: string;
@@ -116,4 +119,105 @@ export function refusalHint(reason: string | undefined): string {
     default:
       return "Nothing was charged. Call call_service again to retry.";
   }
+}
+
+/**
+ * A native endpoint: the seller's own x402 URL, paid directly to the seller, who settles it.
+ * `accepted` is the seller's USDG option EXACTLY as its 402 wrote it (v2 servers compare it
+ * field by field), so it round-trips through the agent untouched.
+ */
+export interface NativePreparedCall {
+  kind: "native";
+  x402Version: 1 | 2;
+  url: string;
+  method: string;
+  body?: string;
+  accepted: Record<string, unknown>;
+  resource?: unknown;
+  authorization: Authorization;
+}
+
+const nativeAmount = (a: Record<string, unknown>) => String(a.amount ?? a.maxAmountRequired ?? "");
+
+export function prepareNativeCall(opts: {
+  url: string;
+  method: string;
+  body?: string;
+  x402Version: 1 | 2;
+  accepted: Record<string, unknown>;
+  resource?: unknown;
+  /** The payout wallet on the x402Fi listing: the seller's 402 must ask to be paid exactly there. */
+  listedPayTo: string;
+  payer: string;
+  nowSeconds: number;
+  nonce: Hex;
+}): NativePreparedCall {
+  const amount = nativeAmount(opts.accepted);
+  if (!/^\d{1,30}$/.test(amount) || BigInt(amount) <= 0n) throw new Error("The seller's 402 has no usable USDG amount.");
+  const payTo = String(opts.accepted.payTo ?? "");
+  if (!isAddress(payTo)) throw new Error("The seller's 402 has no valid payTo.");
+  if (!isAddress(opts.listedPayTo) || !isAddressEqual(payTo, opts.listedPayTo)) {
+    throw new Error(`The seller's endpoint asks to be paid to ${payTo}, but its x402Fi listing pays ${opts.listedPayTo}. Not paying an address the listing does not name.`);
+  }
+  if (!isAddress(opts.payer)) throw new Error("payer is not an address.");
+  if (!/^0x[0-9a-fA-F]{64}$/.test(opts.nonce)) throw new Error("nonce must be 32 bytes.");
+  // Never longer than the seller's own window: a server may refuse an authorization that outlives it.
+  const t = Number(opts.accepted.maxTimeoutSeconds);
+  const window = Number.isInteger(t) && t > 0 ? Math.min(SIGNING_WINDOW_SECONDS, t) : SIGNING_WINDOW_SECONDS;
+  return {
+    kind: "native",
+    x402Version: opts.x402Version,
+    url: opts.url,
+    method: opts.method,
+    ...(opts.body !== undefined ? { body: opts.body } : {}),
+    accepted: opts.accepted,
+    ...(opts.x402Version === 2 && opts.resource !== undefined ? { resource: opts.resource } : {}),
+    authorization: {
+      from: getAddress(opts.payer),
+      to: getAddress(payTo),
+      value: amount,
+      validAfter: "0",
+      validBefore: String(opts.nowSeconds + window),
+      nonce: opts.nonce,
+    },
+  };
+}
+
+/**
+ * The header for a native call, in the seller's own x402 version: v1 sends
+ * `{x402Version:1, scheme, network, payload}` in X-PAYMENT, v2 the PaymentPayload in
+ * PAYMENT-SIGNATURE. Checks first, offline, that the signature is the payer's own over
+ * exactly this authorization, to exactly the listed payee and amount: a payment is never
+ * sent to a seller on the strength of what the agent passed back.
+ */
+export async function nativePaymentHeader(prepared: NativePreparedCall, signature: string, listedPayTo: string): Promise<{ name: string; payment: Record<string, unknown> }> {
+  if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) {
+    throw new Error("signature must be a 65-byte hex string (0x + 130 hex). Plain wallet (EOA) signatures only.");
+  }
+  const a = prepared.authorization;
+  if (!isAddress(a.from) || !isAddress(a.to)) throw new Error("prepared.authorization has an invalid address.");
+  if (!isAddress(listedPayTo) || !isAddressEqual(a.to, listedPayTo)) throw new Error("prepared was changed: it no longer pays the listing's payout wallet. Call call_service again.");
+  if (!isAddressEqual(a.to, String(prepared.accepted.payTo ?? "0x0000000000000000000000000000000000000000") as Address)) throw new Error("prepared was changed: authorization.to differs from accepted.payTo. Call call_service again.");
+  if (a.value !== nativeAmount(prepared.accepted)) throw new Error("prepared was changed: authorization.value differs from the seller's amount. Call call_service again.");
+  const signer = await recoverTypedDataAddress({
+    domain: usdgDomain,
+    types: transferWithAuthorizationTypes,
+    primaryType: "TransferWithAuthorization",
+    message: { from: getAddress(a.from), to: getAddress(a.to), value: BigInt(a.value), validAfter: BigInt(a.validAfter), validBefore: BigInt(a.validBefore), nonce: a.nonce },
+    signature: signature as Hex,
+  }).catch(() => null);
+  if (!signer || !isAddressEqual(signer, a.from)) throw new Error("The signature is not the payer's signature of typed_data. Sign typed_data exactly as returned, with the payer's wallet.");
+  const payload = { signature, authorization: { ...a, from: getAddress(a.from), to: getAddress(a.to) } };
+  if (prepared.x402Version === 1) {
+    return { name: HEADERS.payment[1], payment: { x402Version: 1, scheme: prepared.accepted.scheme, network: prepared.accepted.network, payload } };
+  }
+  return { name: HEADERS.payment[0], payment: { x402Version: 2, ...(prepared.resource !== undefined ? { resource: prepared.resource } : {}), accepted: prepared.accepted, payload } };
+}
+
+/**
+ * Of the listings that share a seller URL, the one paid to `payTo`; else the first, so the
+ * refusal that follows names the wallet the listing expects. Undefined only for no listings.
+ */
+export function listingForPayTo<T extends { payTo: string }>(listings: T[], payTo: unknown): T | undefined {
+  return listings.find((l) => typeof payTo === "string" && l.payTo.toLowerCase() === payTo.toLowerCase()) ?? listings[0];
 }

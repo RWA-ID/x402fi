@@ -5,6 +5,7 @@
 // Defaults: the $0.01 demo, ~/hoodfi-eth/contracts/.env, PRIVATE_KEY.
 // The key is read at run time and never printed. Refuses anything above $0.01
 // (raise per run with MAX_USDG=0.05). MCP=http://localhost:8787/mcp to test a local build.
+// POST endpoints: METHOD=POST BODY='{"chain":"robinhood"}'. A seller's own (native) URL works too.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { createPublicClient, http, parseAbi } from "viem";
@@ -15,6 +16,8 @@ const MAX_USDG = process.env.MAX_USDG ?? "0.01";
 const url = process.argv[2] ?? "https://x402fi.dev/g/demo-quote?symbol=USDG";
 const envFile = process.argv[3] ?? `${homedir()}/hoodfi-eth/contracts/.env`;
 const envVar = process.argv[4] ?? "PRIVATE_KEY";
+const method = (process.env.METHOD ?? "GET").toUpperCase();
+const body = process.env.BODY;
 
 const m = readFileSync(envFile, "utf8").match(new RegExp(`^${envVar}=["']?(0x)?([0-9a-fA-F]{64})["']?\\s*$`, "m"));
 if (!m) { console.error(`No ${envVar} in ${envFile}`); process.exit(1); }
@@ -45,12 +48,13 @@ console.log(`USDG before  ${Number(before) / 1e6}`);
 console.log(`budget       ${MAX_USDG} USDG\n`);
 
 console.log("1. call_service");
-const quote = await tool("call_service", { url, payer: account.address, max_price_usd: MAX_USDG });
+const quote = await tool("call_service", { url, method, ...(body !== undefined ? { body } : {}), payer: account.address, max_price_usd: MAX_USDG });
 if (quote.paid === false) {
   console.log(`   free endpoint, HTTP ${quote.status}:`, JSON.stringify(quote.seller_response).slice(0, 500));
   process.exit(0);
 }
 console.log(`   price ${quote.price_usd} USDG to ${quote.pay_to}${quote.payee_name ? ` (${quote.payee_name})` : ""}, signature valid until ${quote.expires_at}`);
+if (quote.paid_directly_to_seller) console.log(`   paid directly to the seller (listing ${quote.listing}, x402 v${quote.x402_version}): the seller settles it, not x402Fi`);
 
 console.log("2. sign typed_data locally (EIP-712)");
 const td = quote.typed_data;
@@ -59,9 +63,9 @@ const signature = await account.signTypedData({ domain: td.domain, types, primar
 
 console.log("3. complete_call");
 const done = await tool("complete_call", { prepared: quote.prepared, signature });
-console.log(`   paid ${done.price_usd} USDG, HTTP ${done.status}`);
-console.log(`   transaction  ${done.explorer}`);
-console.log(`   receipt      ${done.receipt}`);
+console.log(`   paid ${done.price_usd} USDG, HTTP ${done.status}${done.charged ? `, charged on chain: ${done.charged}` : ""}`);
+console.log(`   transaction  ${done.explorer ?? "(the seller sent no settlement header)"}`);
+console.log(`   receipt      ${done.receipt ?? "(none: settled by the seller)"}`);
 console.log(`   response     ${JSON.stringify(done.seller_response).slice(0, 500)}`);
 // A node can answer from just before the settlement block: wait up to ~10 s for the new balance.
 let after = await balance();

@@ -1,7 +1,7 @@
 import "server-only";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/ssrf";
 import { HEADERS } from "@/lib/x402/encoding";
-import { parseNative402, type NativeProbe } from "@/lib/x402/native";
+import { parseNative402, readNative402, usdgAccept, type NativeProbe } from "@/lib/x402/native";
 import { envAsync } from "./env";
 
 const TTL = 600;
@@ -46,4 +46,48 @@ export async function probeNative(url: string, method: string, body: string | nu
   }
   await e.KV.put(key, JSON.stringify(result), { expirationTtl: result.ok ? TTL : 60 }).catch(() => {});
   return result;
+}
+
+export type NativeOffer =
+  | { ok: true; x402Version: 1 | 2; accepted: Record<string, unknown>; resource?: unknown; payeeName: string | null }
+  | { ok: false; reason: string };
+
+/**
+ * The seller's 402 for this exact request, fetched fresh (never cached: it is about to be
+ * paid) and its USDG option kept exactly as written, for the MCP's paid call.
+ */
+export async function fetchNativeOffer(url: string, method: string, body: string | null): Promise<NativeOffer> {
+  try {
+    await assertSafeUrl(url);
+    const r = await fetch(url, {
+      method,
+      redirect: "manual",
+      signal: AbortSignal.timeout(8_000),
+      headers: { accept: "application/json", "content-type": "application/json", "user-agent": "x402Fi-mcp/0.3 (+https://x402fi.dev)" },
+      body: method === "GET" || method === "HEAD" ? undefined : body ?? "{}",
+    });
+    const text = (await r.text()).slice(0, 100_000);
+    const header = r.headers.get(HEADERS.required);
+    const checked = parseNative402(r.status, header, text);
+    if (!checked.ok) return checked;
+    const pr = readNative402(header, text);
+    const accepted = pr?.accepts ? usdgAccept(pr.accepts) : undefined;
+    if (!pr || !accepted) return { ok: false, reason: "no `exact` USDG payment on Robinhood Chain in the 402" };
+    if (JSON.stringify(accepted).length > 8_000) return { ok: false, reason: "the seller's payment option is too large to relay" };
+    return { ok: true, x402Version: checked.quote.x402Version, accepted: accepted as Record<string, unknown>, resource: pr.resource, payeeName: checked.quote.payeeName };
+  } catch (err) {
+    return { ok: false, reason: err instanceof UnsafeUrlError ? err.message : (err as Error).name === "TimeoutError" ? "the endpoint did not answer within 8 seconds" : "could not reach the endpoint" };
+  }
+}
+
+/** Sends the paid request to the seller's own URL. Same SSRF guard; no redirects followed (a payment header must not travel). */
+export async function sendNativePaid(url: string, method: string, body: string | undefined, header: { name: string; value: string }): Promise<Response> {
+  await assertSafeUrl(url);
+  return fetch(url, {
+    method,
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+    headers: { accept: "application/json", ...(body !== undefined ? { "content-type": "application/json" } : {}), "user-agent": "x402Fi-mcp/0.3 (+https://x402fi.dev)", [header.name]: header.value },
+    body,
+  });
 }
