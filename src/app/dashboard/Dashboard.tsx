@@ -17,6 +17,7 @@ const STATUS: Record<string, [string, string]> = {
   settled: ["Paid", "text-good"],
   pending: ["Processing", "text-ink-3"],
   settle_failed: ["Not settled", "text-bad"],
+  settle_unconfirmed: ["Submitted · unconfirmed", "text-warn"],
   upstream_failed: ["API error · not charged", "text-warn"],
 };
 

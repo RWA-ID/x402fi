@@ -113,7 +113,7 @@ export const payments = sqliteTable(
     payTo: text("pay_to").notNull(),
     amountAtomic: text("amount_atomic").notNull(),
     nonce: text("nonce").notNull().unique(),
-    status: text("status", { enum: ["pending", "settled", "settle_failed", "upstream_failed"] }).notNull(),
+    status: text("status", { enum: ["pending", "settled", "settle_failed", "settle_unconfirmed", "upstream_failed"] }).notNull(),
     txHash: text("tx_hash"),
     error: text("error"),
     requestPath: text("request_path").notNull(),

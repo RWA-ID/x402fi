@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import type { Hex } from "viem";
 import { listings, payments, services } from "@/db/schema";
 import { db, envAsync } from "@/lib/server/env";
+import { robinhoodClient } from "@/lib/server/clients";
+import { resolveUnconfirmed } from "@/lib/x402/unconfirmed";
 import { formatUsd, atomicToUsd } from "@/lib/x402/money";
 import { addressUrl, txUrl, USDG } from "@/lib/chains";
 import { PrintButton } from "./PrintButton";
@@ -12,14 +15,30 @@ import { receiptChecks, type CheckState } from "@/lib/receiptChecks";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Payment receipt", robots: { index: false } };
 
-const LABEL: Record<string, string> = { settled: "Settled", pending: "Processing", settle_failed: "Not settled · not charged", upstream_failed: "Service error · not charged" };
+const LABEL: Record<string, string> = {
+  settled: "Settled",
+  pending: "Processing",
+  settle_failed: "Not settled · not charged",
+  settle_unconfirmed: "Submitted · unconfirmed",
+  upstream_failed: "Service error · not charged",
+};
 
 export default async function Receipt({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const d = db(await envAsync());
-  const p = await d.query.payments.findFirst({ where: eq(payments.id, id) });
+  const e = await envAsync();
+  const d = db(e);
+  let p = await d.query.payments.findFirst({ where: eq(payments.id, id) });
   if (!p) notFound();
+  // A settlement that timed out may have been mined since: look it up and record the outcome.
+  if (p.status === "settle_unconfirmed" && p.txHash) {
+    const outcome = await resolveUnconfirmed(robinhoodClient(e), p.txHash as Hex);
+    if (outcome) {
+      const patch = outcome === "settled" ? { status: "settled" as const, error: null } : { status: "settle_failed" as const, error: "transaction_reverted" };
+      await d.update(payments).set(patch).where(and(eq(payments.id, id), eq(payments.status, "settle_unconfirmed")));
+      p = { ...p, ...patch };
+    }
+  }
   const l = await d.query.listings.findFirst({ where: eq(listings.id, p.listingId), columns: { name: true, slug: true, identityName: true } });
   const svc = p.serviceId ? await d.query.services.findFirst({ where: eq(services.id, p.serviceId), columns: { pricing: true } }) : null;
   const checks = receiptChecks(p, svc?.pricing ?? null);

@@ -305,8 +305,20 @@ export async function handleGateway(req: Request, slug: string, path: string[]):
   // Only now take the money.
   const settled: SettleResponse = await settlePayment(client, sw.wallet, sw.account, payment);
   if (!settled.success) {
-    await finish({ status: "settle_failed", upstreamStatus: upstream.status, error: settled.errorReason, txHash: settled.transaction || null, ...scanCols });
-    return json(402, { error: "The payment could not be settled, so the response was withheld.", reason: settled.errorReason });
+    // A receipt timeout is uncertain: the transfer was sent and may still be mined. Return
+    // its hash and the receipt so the buyer checks it before signing another authorization.
+    const uncertain = settled.errorReason === "receipt_timeout";
+    await finish({ status: uncertain ? "settle_unconfirmed" : "settle_failed", upstreamStatus: upstream.status, error: settled.errorReason, txHash: settled.transaction || null, ...scanCols });
+    if (uncertain) {
+      return json(504, {
+        error: "The payment was submitted but not confirmed in time, so the response was withheld. Check the transaction before signing a new authorization.",
+        reason: settled.errorReason,
+        transaction: settled.transaction,
+        explorer: txUrl(settled.transaction),
+        receipt: `/receipt/${id}`,
+      }, { "x-x402fi-receipt": `/receipt/${id}` });
+    }
+    return json(402, { error: "The payment could not be settled, so the response was withheld.", reason: settled.errorReason, receipt: `/receipt/${id}` }, { "x-x402fi-receipt": `/receipt/${id}` });
   }
   await finish({ status: "settled", upstreamStatus: upstream.status, txHash: settled.transaction, ...scanCols });
 
@@ -400,17 +412,19 @@ async function handleContract(
   const finish = (patch: Partial<typeof payments.$inferInsert>) =>
     d.update(payments).set({ ...patch, latencyMs: Date.now() - started }).where(eq(payments.id, id));
   if (!settled.success) {
-    await finish({ status: "settle_failed", error: settled.errorReason, txHash: settled.transaction || null });
     // A simulation failure or a mined revert never moves money. Only a receipt timeout is
     // uncertain: then the transaction hash is returned so the buyer can check it.
     const uncertain = settled.errorReason === "receipt_timeout";
+    await finish({ status: uncertain ? "settle_unconfirmed" : "settle_failed", error: settled.errorReason, txHash: settled.transaction || null });
     return json(uncertain ? 504 : 402, {
       error: uncertain
         ? "The registration was submitted but not confirmed in time. Check the transaction before retrying."
         : "The registration could not be completed, so nothing was charged.",
       reason: settled.errorReason,
       transaction: settled.transaction || undefined,
-    });
+      explorer: settled.transaction ? txUrl(settled.transaction) : undefined,
+      receipt: `/receipt/${id}`,
+    }, { "x-x402fi-receipt": `/receipt/${id}` });
   }
   await finish({ status: "settled", txHash: settled.transaction });
 

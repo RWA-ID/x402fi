@@ -2,6 +2,7 @@ import {
   getAddress,
   isAddressEqual,
   parseSignature,
+  recoverTypedDataAddress,
   type Account,
   type Address,
   type Hex,
@@ -119,6 +120,24 @@ export async function verifyPayment(
   if (value !== BigInt(required.amount)) return invalid("invalid_amount", from);
   if (!/^0x[0-9a-fA-F]{64}$/.test(auth.nonce)) return invalid("malformed_payload", from);
 
+  // EOA signatures only. Settlement calls USDG's v/r/s `transferWithAuthorization`, which
+  // checks the signature with ecrecover, so verify the same way (offline): an ERC-1271 or
+  // ERC-6492 smart-account signature would pass viem's verifyTypedData here and then fail
+  // at settlement. An EIP-7702 account signs with its EOA key, so it passes.
+  if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) return invalid("eoa_signature_required", from);
+  try {
+    const signer = await recoverTypedDataAddress({
+      domain: usdgDomain,
+      types: transferWithAuthorizationTypes,
+      primaryType: "TransferWithAuthorization",
+      message: { from, to, value, validAfter, validBefore, nonce: auth.nonce },
+      signature,
+    });
+    if (!isAddressEqual(signer, from)) return invalid("invalid_signature", from);
+  } catch {
+    return invalid("invalid_signature", from);
+  }
+
   let step = "getBlock";
   try {
     // Chain time, not Date.now(): this Mac's clock has run 29s slow before.
@@ -126,18 +145,6 @@ export async function verifyPayment(
     const now = block.timestamp;
     if (validBefore < now + (opts.minValiditySeconds ?? MIN_VALIDITY_SECONDS)) return invalid("authorization_expired", from);
     if (validAfter > now) return invalid("authorization_not_yet_valid", from);
-
-    const message = { from, to, value, validAfter, validBefore, nonce: auth.nonce };
-    step = "verifyTypedData";
-    const sigOk = await client.verifyTypedData({
-      address: from,
-      domain: usdgDomain,
-      types: transferWithAuthorizationTypes,
-      primaryType: "TransferWithAuthorization",
-      message,
-      signature,
-    });
-    if (!sigOk) return invalid("invalid_signature", from);
 
     step = "authorizationState+balanceOf";
     const [used, balance] = await Promise.all([

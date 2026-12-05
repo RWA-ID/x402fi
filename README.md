@@ -164,9 +164,11 @@ x402Fi implements **x402 version 2**, scheme **`exact`**, on network **`eip155:4
 
 **Success.** `PAYMENT-RESPONSE` and `X-PAYMENT-RESPONSE` carry base64 `{ success, transaction, network, payer }`; `X-X402Fi-Receipt` links the receipt page.
 
+**Settlement not confirmed in time.** If the transfer was sent but its receipt did not arrive within 60 s, every pricing mode answers **504** with `{ reason: "receipt_timeout", transaction, explorer, receipt }` and `X-X402Fi-Receipt`. The payment may still be charged: check the transaction (or open the receipt, which reads the chain and shows `Submitted · unconfirmed` until it is mined) before signing a new authorization. Resending the same authorization is safe: its nonce is already claimed, so it is refused (`authorization_already_used`) and never settled twice. Any other settlement failure (simulation, submit, or a mined revert) moved no money and answers 402 with a receipt marked `Not settled · not charged`.
+
 **USDG EIP-712 domain.** `{ name: "Global Dollar", version: "1", chainId: 4663, verifyingContract: 0x5fc5…d168 }`. The token has **no `version()` getter**; `"1"` was confirmed by reproducing its `DOMAIN_SEPARATOR()` on-chain. Signatures are EIP-3009 `TransferWithAuthorization` with v/r/s (EOA wallets).
 
-**Verification** (`src/lib/x402/facilitator.ts`): x402 version, scheme, network, asset, `payTo` and `to` match, `value` equals the price exactly, `validBefore` ≥ chain time + 6 s (the gateway asks for 40 s: the seller's 25 s timeout plus a settlement margin, since it settles after the seller answers), `validAfter` ≤ chain time, signature recovers to `from` (`verifyTypedData`, which also supports ERC-1271/6492), nonce unused (`authorizationState`), and balance ≥ value. A failed chain read returns **503 retry**, never a denial.
+**Verification** (`src/lib/x402/facilitator.ts`): x402 version, scheme, network, asset, `payTo` and `to` match, `value` equals the price exactly, `validBefore` ≥ chain time + 6 s (the gateway asks for 40 s: the seller's 25 s timeout plus a settlement margin, since it settles after the seller answers), `validAfter` ≤ chain time, signature is a 65-byte ECDSA signature that recovers to `from` (EOA only, like the v/r/s settlement call: an ERC-1271/6492 smart-account signature is refused with `eoa_signature_required`; an EIP-7702 account signs with its EOA key and passes), nonce unused (`authorizationState`), and balance ≥ value. A failed chain read returns **503 retry**, never a denial.
 
 ## Pricing modes
 
@@ -292,7 +294,9 @@ Tested end to end on production on 2026-11-17 with `demo-quote`: `findings_sent`
 | Endpoint | Body | Returns |
 |---|---|---|
 | `POST /api/facilitator/verify` | `{ paymentPayload, paymentRequirements }` | `{ isValid, payer }` or `{ isValid:false, invalidReason }` |
-| `POST /api/facilitator/settle` | same | `{ success, transaction, network, payer }` or `{ success:false, errorReason }`. `payTo` must be a listing's payout wallet; 200 settlements per payee per UTC day, then `429`. |
+| `POST /api/facilitator/settle` | same | `{ success, transaction, network, payer }` or `{ success:false, errorReason }`. `payTo` must be a listing's payout wallet; 200 settlements per payee per UTC day, then `429`. `errorReason: "receipt_timeout"` comes with the `transaction` that was sent: it may still be mined. |
+
+The facilitator settles what it is given: it receives no proof of the seller's response, so **"settle only after the seller answers 2xx" is a guarantee of the x402Fi gateway (`/g/…`), not of the facilitator.** A seller using the facilitator directly decides when to call `/settle`.
 | `GET /api/facilitator/supported` | — | `{ kinds:[{x402Version:2, scheme:"exact", network:"eip155:4663"}], extensions:["payee-name"] }` |
 
 ### Discovery

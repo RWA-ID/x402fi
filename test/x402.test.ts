@@ -119,6 +119,18 @@ describe("verifyPayment", () => {
     const { payment } = await signedPayment();
     expect(await verifyPayment(fakeClient(), payment, undefined as never)).toMatchObject({ isValid: false, invalidReason: "malformed_payload" });
   });
+  it("accepts EOA signatures only, matching the v/r/s settlement", async () => {
+    // A client whose verifyTypedData says yes to anything, as it would for an ERC-1271
+    // wallet that approves: verification must not rely on it.
+    const lenient = { ...fakeClient(), verifyTypedData: async () => true } as unknown as PublicClient;
+    const { payment, req } = await signedPayment();
+    const wrapped = { ...payment, payload: { ...payment.payload, signature: (payment.payload.signature + "6492".repeat(40)) as Hex } };
+    expect(await verifyPayment(lenient, wrapped, req)).toMatchObject({ isValid: false, invalidReason: "eoa_signature_required" });
+    // 65 bytes from another key (a smart account's owner, say): ecrecover gives the wrong address.
+    const other = await signedPayment();
+    const foreign = { ...payment, payload: { ...payment.payload, signature: other.payment.payload.signature } };
+    expect(await verifyPayment(lenient, foreign, req)).toMatchObject({ isValid: false, invalidReason: "invalid_signature" });
+  });
   it("splits a signature into v/r/s", async () => {
     const { payment } = await signedPayment();
     const { v } = splitSig(payment.payload.signature);

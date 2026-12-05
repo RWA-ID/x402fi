@@ -41,7 +41,14 @@ export function receiptChecks(p: PaymentRow, pricing: string | null): ReceiptChe
     detail: "This authorization was claimed before the call, so it can't be replayed or charged twice.",
   });
 
-  if (contract) {
+  if (p.status === "settle_unconfirmed") {
+    // Sent, not yet seen mined: it may still charge. Never claim "not charged" here.
+    out.push({
+      state: "warn",
+      title: "Submitted, not yet confirmed",
+      detail: "The payment transaction was sent but not confirmed in time. It may still be charged: check the transaction before signing a new authorization. This receipt updates once it is mined.",
+    });
+  } else if (contract) {
     out.push(
       p.status === "settled"
         ? { state: "pass", title: "Paid and delivered together", detail: "The name was registered and paid for in one on-chain transaction: both happen, or neither does." }
