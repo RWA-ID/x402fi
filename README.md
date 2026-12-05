@@ -65,7 +65,7 @@ x402Fi packages that into a product businesses and institutions can use without 
 | **Ledger and receipts** | Every paid attempt is recorded (settled, not charged, or API error). Each payment has a public receipt page with its transaction hash, and sellers can export a CSV. |
 | **Public facilitator** | `/api/facilitator/verify`, `/settle`, `/supported` for sellers building x402 on Robinhood Chain. It settles to the payout wallet of a listing on x402Fi (a native listing counts), $0.01 or more. |
 | **Discovery feed** | Bazaar-style JSON of every paid endpoint for agents and indexers (`/api/discovery/resources`), with a readable view at [`/discovery`](https://x402fi.dev/discovery). Items carry the `bazaar` extension (how to call each endpoint); filters and pagination follow the Bazaar spec, and the SDK path `/api/facilitator/discovery/resources` works too. |
-| **MCP server** | `https://x402fi.dev/mcp` (Streamable HTTP, no auth): `search_services`, `get_listing`, `get_payment_requirements`. Search and describe only; it never pays, signs or calls a paid endpoint. |
+| **MCP server** | `https://x402fi.dev/mcp` (Streamable HTTP, no auth): `search_services`, `get_listing`, `get_payment_requirements`, `call_service`, `complete_call`. Finds services and calls them for an agent; the user's own wallet signs every payment, x402Fi never holds a key. |
 | **Native x402 listings** | Sellers whose endpoint already charges with x402 list it as is: x402Fi reads the price, `payTo` and payee name from their 402 and buyers pay the seller **directly**. x402Fi never proxies, settles or takes a fee on these. x402 v1 and v2 endpoints both list; a v1 endpoint is labelled as v1 everywhere, with the `X-PAYMENT` header. "Try it" is for proxied endpoints only. |
 | **Priors credit records** | Listings show the payout wallet's [Priors](https://priors.trade) record (ERC-8004 agent credit on Robinhood Chain): score, loans repaid, defaults. |
 | **HoodFi payee names** | A `*.hoodfi.eth` name, native to Robinhood Chain, can be the payee name: its records are written in one Robinhood Chain transaction, and sellers can register one in the wizard over x402. |
@@ -311,7 +311,7 @@ The facilitator settles what it is given: it receives no proof of the seller's r
 
 ### MCP server
 
-`https://x402fi.dev/mcp` (Streamable HTTP, stateless, no auth): `search_services`, `get_listing`, `get_payment_requirements`. Read-only: it never pays, signs or calls a paid endpoint, and labels seller-written text as untrusted.
+`https://x402fi.dev/mcp` (Streamable HTTP, stateless, no auth): `search_services`, `get_listing`, `get_payment_requirements`, `call_service`, `complete_call`. `call_service` takes the payer's address and a required `max_price_usd`: a free endpoint answers at once; a paid one is priced for the exact request and, within budget and balance, returns an EIP-3009 authorization as EIP-712 typed data (valid 15 minutes) plus a `prepared` object. The payer's own wallet signs it (e.g. PayBox `request_wallet_sign`, op `typedData`); `complete_call` sends it through the gateway, which verifies it again against its own price and settles only after a 2xx. x402Fi never holds a key, and a tampered `prepared` fails at the gateway. Gateway endpoints only: native endpoints are paid to the seller directly. Seller-written text is labelled as untrusted.
 
 ### Listing helpers (signed-in sellers)
 

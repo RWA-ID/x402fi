@@ -3,7 +3,8 @@ import { createServer } from "@/lib/mcp/server";
 
 /*
  * x402Fi's MCP server: https://x402fi.dev/mcp. Streamable HTTP, stateless, no auth.
- * Search and describe only: it never pays, signs or calls a paid endpoint.
+ * Finds and calls services. It never holds a key: call_service returns typed data for the
+ * user's own wallet to sign, complete_call sends the signed call through the gateway.
  *
  * The URL ends up pasted into people's Claude/Cursor/ChatGPT settings, where we
  * can't change it. Add hostnames if needed; never retire this one.
