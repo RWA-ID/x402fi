@@ -40,7 +40,8 @@ async function tool(name, args) {
 
 console.log(`MCP          ${MCP}`);
 console.log(`payer        ${account.address}`);
-console.log(`USDG before  ${Number(await balance()) / 1e6}`);
+const before = await balance();
+console.log(`USDG before  ${Number(before) / 1e6}`);
 console.log(`budget       ${MAX_USDG} USDG\n`);
 
 console.log("1. call_service");
@@ -62,4 +63,7 @@ console.log(`   paid ${done.price_usd} USDG, HTTP ${done.status}`);
 console.log(`   transaction  ${done.explorer}`);
 console.log(`   receipt      ${done.receipt}`);
 console.log(`   response     ${JSON.stringify(done.seller_response).slice(0, 500)}`);
-console.log(`\nUSDG after   ${Number(await balance()) / 1e6}`);
+// A node can answer from just before the settlement block: wait up to ~10 s for the new balance.
+let after = await balance();
+for (let i = 0; i < 10 && after === before; i++) { await new Promise((r) => setTimeout(r, 1000)); after = await balance(); }
+console.log(`\nUSDG after   ${Number(after) / 1e6}${after === before ? "  (the RPC has not caught up yet: check the transaction link)" : ""}`);
