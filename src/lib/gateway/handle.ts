@@ -4,7 +4,9 @@ import { getAddress } from "viem";
 import { listings, payments, services, type Listing, type Service } from "@/db/schema";
 import { buildPaymentRequired, buildRequirements } from "@/lib/x402/requirements";
 import { bazaarExtension } from "@/lib/x402/bazaar";
-import { verifyPayment, settlePayment } from "@/lib/x402/facilitator";
+import { isSelfPayment, verifyPayment, settlePayment } from "@/lib/x402/facilitator";
+import { payeeAtGatewayCap, takeGatewaySettleSlot } from "@/lib/server/facilitatorPolicy";
+import { secondsUntilNextUtcDay } from "@/lib/x402/settleBudget";
 import { decodeHeader, encodeHeader, HEADERS } from "@/lib/x402/encoding";
 import type { PaymentPayload, SettleResponse } from "@/lib/x402/types";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/ssrf";
@@ -55,6 +57,15 @@ function challenge(listing: Listing, service: Service, amountAtomic: bigint, res
     error,
   });
   return json(402, pr, { [HEADERS.required]: encodeHeader(pr) });
+}
+
+/** The payee has used today's gateway settlements: nothing was charged, retry after 00:00 UTC. */
+function gatewayCapReached() {
+  return json(
+    429,
+    { error: "This service has reached x402Fi's daily settlement limit. Nothing was charged; try again after 00:00 UTC.", reason: "gateway_daily_settle_limit" },
+    { "retry-after": String(secondsUntilNextUtcDay()) },
+  );
 }
 
 function readPayment(req: Request): PaymentPayload | null | "malformed" {
@@ -212,6 +223,11 @@ export async function handleGateway(req: Request, slug: string, path: string[]):
   if (payment === null) return challenge(listing, service, amount, resourceUrl);
   if (payment === "malformed") return challenge(listing, service, amount, resourceUrl, "malformed_payment_header");
 
+  // x402Fi pays the gas of every settlement, so it refuses to move money from the payout
+  // wallet to itself, and settles at most GATEWAY_DAILY_SETTLES per payee and UTC day.
+  if (isSelfPayment(payment, listing.payTo)) return challenge(listing, service, amount, resourceUrl, "self_transfer");
+  if (await payeeAtGatewayCap(e, listing.payTo).catch(() => false)) return gatewayCapReached();
+
   if (listing.dailyCapAtomic) {
     const [{ total }] = await d
       .select({ total: sql<string>`coalesce(sum(cast(${payments.amountAtomic} as integer)), 0)` })
@@ -302,8 +318,19 @@ export async function handleGateway(req: Request, slug: string, path: string[]):
   }
   const scanCols = delivery ? { responseSha256: delivery.sha256, deliveryScan: JSON.stringify(delivery) } : {};
 
-  // Only now take the money.
+  // Only now take the money. The slot is taken in one statement, so a burst that passed the
+  // check above together cannot pass the cap here; it is given back if no transaction was sent.
+  // A failing counter never breaks a sale: it is logged and the payment settles uncounted.
+  const slot = await takeGatewaySettleSlot(e, listing.payTo).catch((err) => {
+    console.error(JSON.stringify({ event: "gateway_settle_slot_error", paymentId: id, slug: listing.slug, error: (err as Error).message }));
+    return { release: async () => {} };
+  });
+  if (!slot) {
+    await finish({ status: "settle_failed", upstreamStatus: upstream.status, error: "gateway_daily_settle_limit", ...scanCols });
+    return gatewayCapReached();
+  }
   const settled: SettleResponse = await settlePayment(client, sw.wallet, sw.account, payment);
+  if (!settled.success && !settled.transaction) await slot.release();
   if (!settled.success) {
     // A receipt timeout is uncertain: the transfer was sent and may still be mined. Return
     // its hash and the receipt so the buyer checks it before signing another authorization.

@@ -143,6 +143,18 @@ export const facilitatorSettles = sqliteTable(
   (t) => [primaryKey({ columns: [t.payTo, t.day] })],
 );
 
+/** The gateway's own settlements per payee and UTC day (gas x402Fi pays); see lib/x402/settleBudget. */
+export const gatewaySettles = sqliteTable(
+  "gateway_settles",
+  {
+    payTo: text("pay_to").notNull(), // lower-cased
+    /** Start of the UTC day, unix seconds. */
+    day: integer("day").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.payTo, t.day] })],
+);
+
 /**
  * An independent security review of one endpoint by HEY Research Lab (see lib/reviews).
  * Lister-set states: requested, fixes_submitted. HEY-signed: findings_sent, reviewed, withdrawn.

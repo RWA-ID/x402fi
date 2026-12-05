@@ -10,10 +10,32 @@
  */
 export const DEFAULT_DAILY_SETTLES = 200;
 
+/**
+ * The gateway's own budget, per payee and UTC day, kept apart from the facilitator's.
+ * A seller can pay their own gateway listing from a second wallet: the money comes back to
+ * them, but every round costs x402Fi gas. Real traffic is far below this (18 settlements in
+ * total by 2026-12-05), so only a script reaches it, at about $6 of gas a day per payee.
+ */
+export const DEFAULT_GATEWAY_DAILY_SETTLES = 1000;
+
+function capFrom(raw: string | undefined, fallback: number): number {
+  const n = raw && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  return Number.isSafeInteger(n) && n >= 1 ? n : fallback;
+}
+
 /** The cap from the FACILITATOR_DAILY_SETTLES var; anything unusable falls back to the default. */
 export function dailySettleCap(raw: string | undefined): number {
-  const n = raw && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
-  return Number.isSafeInteger(n) && n >= 1 ? n : DEFAULT_DAILY_SETTLES;
+  return capFrom(raw, DEFAULT_DAILY_SETTLES);
+}
+
+/** The cap from the GATEWAY_DAILY_SETTLES var; anything unusable falls back to the default. */
+export function gatewaySettleCap(raw: string | undefined): number {
+  return capFrom(raw, DEFAULT_GATEWAY_DAILY_SETTLES);
+}
+
+/** Seconds until the next 00:00 UTC, when every payee's budget starts again (for Retry-After). */
+export function secondsUntilNextUtcDay(nowMs: number = Date.now()): number {
+  return Math.max(1, utcDay(nowMs) + 86_400 - Math.floor(nowMs / 1000));
 }
 
 /** Start of the UTC day, unix seconds. */
@@ -30,3 +52,8 @@ export const RELEASE_SLOT_SQL = `UPDATE facilitator_settles SET count = count - 
 
 /** Slots used today. Bind: payTo, day. */
 export const SLOTS_USED_SQL = `SELECT count FROM facilitator_settles WHERE pay_to = ? AND day = ?`;
+
+/** The same three statements on the gateway's table. */
+export const GATEWAY_TAKE_SLOT_SQL = TAKE_SLOT_SQL.replace("facilitator_settles", "gateway_settles");
+export const GATEWAY_RELEASE_SLOT_SQL = RELEASE_SLOT_SQL.replace("facilitator_settles", "gateway_settles");
+export const GATEWAY_SLOTS_USED_SQL = SLOTS_USED_SQL.replace("facilitator_settles", "gateway_settles");

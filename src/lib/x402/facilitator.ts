@@ -72,6 +72,18 @@ export function facilitatorPolicyReason(payment: PaymentPayload | undefined | nu
   return null;
 }
 
+/**
+ * True when the payment comes from `payTo` itself: the gateway would pay gas to move money
+ * from a wallet to the same wallet. A malformed `from` is left to verification.
+ */
+export function isSelfPayment(payment: PaymentPayload | undefined | null, payTo: string): boolean {
+  try {
+    return isAddressEqual(getAddress(payment?.payload?.authorization?.from ?? ""), getAddress(payTo));
+  } catch {
+    return false;
+  }
+}
+
 const invalid = (invalidReason: string, payer?: Address, retryable = false): VerifyResult => ({
   isValid: false,
   invalidReason,

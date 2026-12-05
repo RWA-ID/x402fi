@@ -20,6 +20,8 @@ export interface AppEnv {
   DELIVERY_SCAN?: string;
   /** Var: settlements the public facilitator pays for per payee and UTC day. Default 200. See lib/x402/settleBudget. */
   FACILITATOR_DAILY_SETTLES?: string;
+  /** Var: settlements the gateway pays for per payee and UTC day. Default 1000. See lib/x402/settleBudget. */
+  GATEWAY_DAILY_SETTLES?: string;
   /** Var: HEY Research Lab's published review-signing address(es), comma-separated. Unset = signed reviews refused. See lib/reviews. */
   HEY_REVIEW_SIGNERS?: string;
   /** Secret: bearer token HEY uses to read open review requests (GET /api/reviews/requests). */
