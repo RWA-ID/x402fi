@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "dev.x402fi/x402fi",
   "title": "x402Fi",
-  "description": "Find and call paid x402 APIs on Robinhood Chain. Your own wallet signs each USDG payment; x402Fi holds no keys.",
+  "description": "Find and call paid x402 APIs on Robinhood Chain. Your own wallet signs each USDG payment.",
   "version": "0.2.0",
   "websiteUrl": "https://x402fi.dev",
   "repository": { "url": "https://github.com/RWA-ID/x402fi", "source": "github" },
