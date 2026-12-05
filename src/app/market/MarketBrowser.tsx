@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ListingCard, isReviewed } from "@/components/ListingCard";
 import type { PublicListing } from "@/lib/server/queries";
 import type { CardListing } from "@/lib/server/payeeBadges";
+import { isPartnerRegistryName, payerSortKey } from "@/lib/payers";
 
 export function MarketBrowser({ rows }: { rows: CardListing[] }) {
   const [q, setQ] = useState("");
@@ -30,14 +31,18 @@ export function MarketBrowser({ rows }: { rows: CardListing[] }) {
     const key = (r: PublicListing) => (r.fromAtomic ? BigInt(r.fromAtomic) : r.hasQuote ? 10n ** 18n : 0n);
     if (sort === "price") out.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
     if (sort === "new") out.sort((a, b) => b.createdAt - a.createdAt);
-    // Featured first by default: an independent HEY review, then a verified payee. Stable, so
-    // "most used" order holds within each group.
-    if (sort === "popular") {
-      const rank = (r: CardListing) => (isReviewed(r) ? 2 : 0) + (r.payeeVerified ? 1 : 0);
-      out.sort((a, b) => rank(b) - rank(a));
-    }
+    // Default order: named payers, then real payers (both only once a listing shows them), then
+    // an independent HEY review, then a verified payee. Stable, so "most used" holds within ties.
+    if (sort === "popular") out.sort(byDefaultOrder);
     return out;
   }, [rows, q, cat, verifiedOnly, reviewedOnly, sort]);
+  // Featured: verified payee names from HoodFi Names or the x402 Identity Hub, which share
+  // x402Fi's founder. Labelled as such; the ranked list below is not affected by it.
+  const featured = useMemo(
+    () => rows.filter((r) => r.payeeVerified === true && isPartnerRegistryName(r.identityName)).sort(byDefaultOrder),
+    [rows],
+  );
+  const browsing = sort === "popular" && !q.trim() && cat === "All" && !verifiedOnly && !reviewedOnly;
 
   return (
     <>
@@ -65,10 +70,30 @@ export function MarketBrowser({ rows }: { rows: CardListing[] }) {
           <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm ${cat === c ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:border-ink-3"}`}>{c}</button>
         ))}
       </div>
+      {browsing && featured.length > 0 && (
+        <section className="mt-8" aria-labelledby="featured-heading">
+          <h2 id="featured-heading" className="eyebrow">Featured</h2>
+          <p className="mt-1 text-sm text-ink-3">
+            Services paid to a verified name from HoodFi Names or the x402 Identity Hub, registries run by x402Fi&apos;s founder.
+            Featuring is not a ranking: the list below is ordered by real payers.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((l) => <ListingCard key={l.id} l={l} />)}
+          </div>
+          <h2 className="eyebrow mt-10">All services</h2>
+        </section>
+      )}
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((l) => <ListingCard key={l.id} l={l} />)}
       </div>
       {!shown.length && <div className="card mt-6 p-10 text-center text-ink-2">No services match. Try another search.</div>}
     </>
   );
+}
+
+function byDefaultOrder(a: CardListing, b: CardListing): number {
+  const [an, ar] = payerSortKey(a.payers);
+  const [bn, br] = payerSortKey(b.payers);
+  const rank = (r: CardListing) => (isReviewed(r) ? 2 : 0) + (r.payeeVerified ? 1 : 0);
+  return bn - an || br - ar || rank(b) - rank(a);
 }

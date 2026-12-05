@@ -3,6 +3,9 @@ import { headers } from "next/headers";
 import { liveListings } from "@/lib/server/queries";
 import { withPayeeBadges } from "@/lib/server/payeeBadges";
 import { MarketBrowser } from "./MarketBrowser";
+import { envAsync } from "@/lib/server/env";
+import { later } from "@/lib/server/stats";
+import { maybeRunChainIndex, payerStatsFor } from "@/lib/server/chainIndex";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Marketplace", description: "Paid APIs and agents that accept USDG per call on Robinhood Chain." };
@@ -10,7 +13,12 @@ export const metadata: Metadata = { title: "Marketplace", description: "Paid API
 export default async function Market() {
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
-  const rows = await withPayeeBadges(await liveListings(200), origin);
+  const e = await envAsync();
+  const listed = await liveListings(200);
+  const [badged, payers] = await Promise.all([withPayeeBadges(listed, origin), payerStatsFor(e, listed)]);
+  const rows = badged.map((r) => ({ ...r, payers: payers.get(r.id) }));
+  // Reads new payments from Robinhood Chain after the response, at most once an hour.
+  later(maybeRunChainIndex(e));
   return (
     <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
       <p className="eyebrow">Marketplace</p>

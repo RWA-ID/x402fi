@@ -1,9 +1,10 @@
 import "server-only";
 import { payeeStatus } from "./payee";
 import { nativeBaseUrl, type PublicListing } from "./queries";
+import type { PayerStats } from "@/lib/payers";
 
 /** A card shows "Verified payee" only when this is true; otherwise "Named payee". */
-export type CardListing = PublicListing & { payeeVerified?: boolean };
+export type CardListing = PublicListing & { payeeVerified?: boolean; payers?: PayerStats };
 
 const CONCURRENCY = 4;
 /** Per check. A slow or throttled read falls back to "Named payee"; it does not hold the page. */

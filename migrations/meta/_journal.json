@@ -85,6 +85,13 @@
       "when": 1796505144195,
       "tag": "0011_gateway_settles",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796507456384,
+      "tag": "0012_payer_metrics",
+      "breakpoints": true
     }
   ]
 }

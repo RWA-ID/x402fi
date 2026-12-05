@@ -7,6 +7,9 @@ import { listingBySlug, nativeBaseUrl, type PublicService } from "@/lib/server/q
 import { nativeUrl, probeNative } from "@/lib/server/native";
 import { priorsRecord } from "@/lib/server/priors";
 import { PriorsBadge } from "@/components/PriorsBadge";
+import { PayersCard } from "@/components/PayersCard";
+import { payerStatsFor } from "@/lib/server/chainIndex";
+import { envAsync } from "@/lib/server/env";
 import { payeeStatus } from "@/lib/server/payee";
 import { listingPayeeVerified } from "@/lib/server/payeeBadges";
 import { formatUsd } from "@/lib/x402/money";
@@ -82,10 +85,11 @@ export default async function ListingPage({ params }: P) {
   const allNative = live.length > 0 && natives.length === live.length;
   // Buyers of a native listing contact the seller's own origin, so that is what its payee name must list.
   const payeeOrigin = base && allNative ? new URL(base).origin : origin;
-  const [payee, profile, priors] = await Promise.all([
+  const [payee, profile, priors, payers] = await Promise.all([
     payeeStatus({ identityName: l.identityName, payTo: l.payTo, origin: payeeOrigin, slug: l.slug }),
     listingProfile(l),
     priorsRecord(l.payTo),
+    envAsync().then((e) => payerStatsFor(e, [l])),
   ]);
   const shareUrl = `${SITE_URL}/market/${l.slug}`;
   const post = shareText(l, sharePrice(l.services), profile.x?.value);
@@ -183,6 +187,7 @@ export default async function ListingPage({ params }: P) {
                 : "Buyers pay no gas, and are only charged when the service answers successfully."}
             </p>
           </div>
+          <PayersCard stats={payers.get(l.id)} />
           <ReviewCard reviews={live.flatMap((s) => (s.review ? [{ review: s.review, serviceId: s.id, label: `${s.method} ${s.path}` }] : []))} />
           <PayeeBadge status={payee} />
           <PriorsBadge record={priors} />

@@ -235,3 +235,36 @@ export type Listing = typeof listings.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Service = typeof services.$inferSelect;
+
+/**
+ * x402 payments to listed payout wallets, read from Robinhood Chain (lib/server/chainIndex):
+ * a USDG Transfer whose `from` used an EIP-3009 authorization in the same transaction.
+ * Covers native listings too, which x402Fi's own ledger never sees.
+ */
+export const chainPayments = sqliteTable(
+  "chain_payments",
+  {
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: integer("block_number").notNull(),
+    payer: text("payer").notNull(), // lower-cased
+    payTo: text("pay_to").notNull(), // lower-cased
+    amountAtomic: text("amount_atomic").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.txHash, t.logIndex] }), index("chain_payments_payto_idx").on(t.payTo), index("chain_payments_payer_idx").on(t.payer)],
+);
+
+/** Each watched address and the last block scanned for it, so a new listing is backfilled on its own. */
+export const chainWatch = sqliteTable("chain_watch", {
+  address: text("address").primaryKey(), // lower-cased
+  scannedTo: integer("scanned_to").notNull(),
+});
+
+/** A payer's name: ENS or .asi primary (checked both ways) or a HoodFi name it holds. state "none" = no name. */
+export const payerNames = sqliteTable("payer_names", {
+  address: text("address").primaryKey(), // lower-cased
+  state: text("state", { enum: ["named", "none"] }).notNull(),
+  name: text("name"),
+  source: text("source", { enum: ["ens", "asi", "hoodfi"] }),
+  checkedAt: integer("checked_at").notNull(),
+});

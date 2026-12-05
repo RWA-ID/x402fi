@@ -22,6 +22,10 @@ export interface AppEnv {
   FACILITATOR_DAILY_SETTLES?: string;
   /** Var: settlements the gateway pays for per payee and UTC day. Default 1000. See lib/x402/settleBudget. */
   GATEWAY_DAILY_SETTLES?: string;
+  /** Secret, optional: Robinhood Chain RPC the payer indexer reads logs from first (e.g. a free-tier key). See lib/server/chainIndex. */
+  INDEXER_RPC_URL?: string;
+  /** Secret: wallets that never count as real payers (the operator's own, across all their seller wallets), comma-separated. A secret, not a var: the repo is public and the list links wallets together. */
+  OPERATOR_WALLETS?: string;
   /** Var: HEY Research Lab's published review-signing address(es), comma-separated. Unset = signed reviews refused. See lib/reviews. */
   HEY_REVIEW_SIGNERS?: string;
   /** Secret: bearer token HEY uses to read open review requests (GET /api/reviews/requests). */
