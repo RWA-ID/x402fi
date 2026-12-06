@@ -171,6 +171,9 @@ PATCH /api/listings/{id}                { logoUrl, websiteUrl, xHandle, status: 
 const payeeExt = `// Name the payee in your 402 so agents can verify you (x402 payee-name extension)
 "extensions": { "payee-name": { "info": { "name": "yourco.402api.eth" } } }
 
+// Check your own endpoint (add --name yourco.402api.eth to preview before you ship):
+npx @x402identity/payee check https://api.yourco.com/v1/paid-route
+
 // Agents check it with:
 import { verifyPayee, viemReader } from "@x402identity/payee";
 const verdicts = await verifyPayee(paymentRequired, origin, viemReader(mainnetClient));`;
