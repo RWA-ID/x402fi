@@ -224,7 +224,7 @@ export default function Developers() {
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm">
           <li><strong className="text-ink">Categories:</strong> Market data, AI &amp; agents, Research, Compliance &amp; KYB, Data feeds, Developer tools, Other.</li>
           <li><strong className="text-ink">Prices</strong> are in USDG, from $0.01 to $1,000 per call. Add <code className="font-mono">&quot;pricing&quot;: &quot;free&quot;</code> to an endpoint to forward it without payment. A POST endpoint&apos;s <code className="font-mono">exampleBody</code> is the JSON buyers see and Try it sends.</li>
-          <li><strong className="text-ink">Already serve your own x402 402?</strong> Send <code className="font-mono">&quot;native&quot;: true</code> and leave out prices and <code className="font-mono">payTo</code>: x402Fi reads them from your 402 and only lists you.</li>
+          <li><strong className="text-ink">Already serve your own x402 402?</strong> Send <code className="font-mono">&quot;native&quot;: true</code> and leave out prices and <code className="font-mono">payTo</code>: x402Fi reads them from your 402 and only lists you. Selling time rather than calls? Add <code className="font-mono">&quot;priceUnit&quot;: &quot;minute&quot;</code> to an endpoint when your 402 charges a per-minute rate times the minutes asked for, and make its example ask for one minute: buyers then see &quot;$0.10 per minute&quot;, not &quot;per call&quot;. Endpoints x402Fi charges for are always per call.</li>
           <li>Leave out <code className="font-mono">publish</code> to save a draft instead of going live.</li>
         </ul>
 

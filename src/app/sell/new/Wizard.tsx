@@ -12,6 +12,7 @@ import { IdentityStep } from "./IdentityStep";
 import { Copy } from "@/components/Copy";
 import { EMPTY_REVIEW, ReviewFields, ReviewIntro, type ReviewDraft } from "@/components/ReviewRequest";
 import { validateRequest } from "@/lib/reviews";
+import { asUnit, perUnit, type PriceUnit } from "@/lib/priceUnit";
 
 const STEPS = ["Service", "Endpoints", "Name", "Test", "Review", "Publish"] as const;
 const CATEGORIES = ["Market data", "AI & agents", "Research", "Compliance & KYB", "Data feeds", "Developer tools", "Other"];
@@ -31,6 +32,8 @@ export interface EndpointDraft {
   exampleBody: string;
   /** What a successful call returns, shown to buyers and to agents (Bazaar output example). */
   exampleResponse: string;
+  /** Native only: the 402's price is per call, or a per-minute rate (the seller charges rate x minutes). */
+  unit?: PriceUnit;
 }
 
 export interface Draft {
@@ -254,7 +257,7 @@ function StepEndpoints({ d, set, errors }: StepProps) {
                 <span className="eyebrow">Endpoint {i + 1}</span>
                 {d.endpoints.length > 1 && <button type="button" onClick={() => remove(i)} className="text-sm text-ink-3 underline hover:text-bad">Remove</button>}
               </div>
-              <div className={`grid gap-3 ${d.native ? "sm:grid-cols-[7rem_1fr]" : "sm:grid-cols-[7rem_1fr_8.5rem]"}`}>
+              <div className={`grid gap-3 ${d.native ? "sm:grid-cols-[7rem_1fr_9.5rem]" : "sm:grid-cols-[7rem_1fr_8.5rem]"}`}>
                 <Field label="Method">
                   <select className="field" value={ep.method} onChange={(e) => update(i, { method: e.target.value as EndpointDraft["method"] })}>
                     <option>GET</option>
@@ -264,6 +267,14 @@ function StepEndpoints({ d, set, errors }: StepProps) {
                 <Field label="Path" error={errors[`ep.${i}.path`]}>
                   <input className="field font-mono" value={ep.path} onChange={(e) => update(i, { path: e.target.value })} placeholder="/v1/rates" spellCheck={false} autoCapitalize="none" />
                 </Field>
+                {d.native && (
+                  <Field label="You charge" error={errors[`ep.${i}.priceUnit`]}>
+                    <select className="field" value={asUnit(ep.unit)} onChange={(e) => update(i, { unit: asUnit(e.target.value) })}>
+                      <option value="call">Per call</option>
+                      <option value="minute">Per minute</option>
+                    </select>
+                  </Field>
+                )}
                 {!d.native && (
                   <Field label="Price per call" error={errors[`ep.${i}.price`]}>
                     {ep.free ? (
@@ -304,6 +315,9 @@ function StepEndpoints({ d, set, errors }: StepProps) {
                 </div>
               )}
               <div className="mt-4 space-y-1 rounded-lg bg-card p-3 font-mono text-[0.78rem] leading-relaxed">
+                {d.native && asUnit(ep.unit) === "minute" && (
+                  <div className="font-sans text-ink-2">Per minute: your 402 asks for your rate times the minutes requested. Make the example request ask for <strong>one minute</strong>, so the price x402Fi reads and shows is your per-minute rate.</div>
+                )}
                 <div><span className="text-ink-3">Buyers call </span><span className="break-all">{d.native ? upstreamFor(d.upstreamUrl, path, ex) : `${origin}/g/${slug}${path === "/" ? "" : path}${ex}`}</span></div>
                 {!d.native && <div><span className="text-ink-3">x402Fi forwards to </span><span className="break-all">{upstreamFor(d.upstreamUrl, path, ex)}</span></div>}
               </div>
@@ -389,7 +403,7 @@ function NativeRead({ d, set, errors }: StepProps) {
               {d.endpoints.map((ep) => { const r = res[ep.id]; return (
                 <li key={ep.id} className="flex flex-wrap justify-between gap-2 py-2">
                   <span className="font-mono">{ep.method} {normalizePath(ep.path)}</span>
-                  {r?.ok ? <span className="font-mono">{formatUsd(r.amount)} USDG → {r.payTo.slice(0, 6)}…{r.payTo.slice(-4)}</span> : <span className="text-bad">{r?.reason ?? "not read"}</span>}
+                  {r?.ok ? <span className="font-mono">{formatUsd(r.amount)} USDG {perUnit(ep.unit)} → {r.payTo.slice(0, 6)}…{r.payTo.slice(-4)}</span> : <span className="text-bad">{r?.reason ?? "not read"}</span>}
                 </li>
               ); })}
             </ul>
@@ -523,7 +537,7 @@ function StepLive({ d, onDone }: { d: Draft; onDone: () => void }) {
     const body = {
       name: d.name, summary: d.summary, description: d.description, category: d.category, upstreamUrl: d.upstreamUrl.trim(),
       payTo: d.payTo, dailyCap: d.dailyCap, identityName: d.identityName, native: d.native, publish: true,
-      endpoints: d.endpoints.map((e) => ({ name: e.name.trim() || undefined, method: e.method, path: normalizePath(e.path), price: !d.native && e.free ? null : e.price, pricing: !d.native && e.free ? "free" : undefined, exampleRequest: e.example.trim() || null, exampleBody: e.method === "POST" ? e.exampleBody.trim() || null : null, exampleResponse: !d.native ? e.exampleResponse.trim() || null : null })),
+      endpoints: d.endpoints.map((e) => ({ name: e.name.trim() || undefined, method: e.method, path: normalizePath(e.path), price: !d.native && e.free ? null : e.price, pricing: !d.native && e.free ? "free" : undefined, exampleRequest: e.example.trim() || null, exampleBody: e.method === "POST" ? e.exampleBody.trim() || null : null, exampleResponse: !d.native ? e.exampleResponse.trim() || null : null, ...(d.native ? { priceUnit: asUnit(e.unit) } : {}) })),
     };
     const r = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = (await r.json().catch(() => ({}))) as { errors?: Record<string, string>; error?: string; slug: string; upstreamSecret: string };

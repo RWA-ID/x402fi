@@ -1,5 +1,6 @@
 import { discoveryFeed, MAX_LIMIT } from "@/lib/server/discovery";
 import { formatUsd } from "@/lib/x402/money";
+import { priceWithUnit } from "@/lib/priceUnit";
 import { NETWORK } from "@/lib/chains";
 import { acceptAmount } from "@/lib/x402/native";
 
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   for (const i of feed?.items ?? []) {
     const key = i.metadata.listing;
     const entry = byListing.get(key) ?? { name: i.serviceName ?? i.metadata.name, page: key, lines: [] };
-    const price = formatUsd(acceptAmount(i.accepts[0]));
+    const price = priceWithUnit(formatUsd(acceptAmount(i.accepts[0])), "priceUnit" in i.metadata ? i.metadata.priceUnit : "call");
     const ceiling = "priceIsCeiling" in i.metadata && i.metadata.priceIsCeiling ? "up to " : "";
     entry.lines.push(`  - \`${i.metadata.method} ${i.resource}\`: ${ceiling}${price}${i.metadata.payeeName ? `, payee ${i.metadata.payeeName}` : ""}${i.x402Version === 1 ? ", x402 v1 (pay with the `X-PAYMENT` header)" : ""}`);
     byListing.set(key, entry);
@@ -53,7 +54,7 @@ No browser or wallet pop-up needed. Free; x402Fi takes 0%.
 1. \`GET ${origin}/api/auth/nonce\` returns \`{"nonce"}\` (valid 10 minutes, single use).
 2. Sign an EIP-4361 (Sign-In with Ethereum) message with \`personal_sign\`: domain \`${new URL(origin).host}\`, uri \`${origin}\`, version \`1\`, chainId \`1\`, your address, that nonce. Smart wallets (ERC-1271/6492) work.
 3. \`POST ${origin}/api/auth/verify\` with \`{"message","signature"}\`. It sets an \`x402fi_session\` cookie (7 days).
-4. \`POST ${origin}/api/listings\` with that cookie and \`{"name","summary","description","category","upstreamUrl","payTo","dailyCap","identityName","logoUrl","websiteUrl","xHandle","publish":true,"endpoints":[{"method","path","price","pricing","exampleRequest","exampleBody","exampleResponse"}]}\`. Answers 201 \`{id, slug, upstreamSecret}\`, or 422 \`{errors}\` by field. Keep \`upstreamSecret\`: paid calls reach your API with it in \`X-X402Fi-Secret\`. If your API already answers with its own x402 402, send \`"native": true\` and no prices or \`payTo\`. \`logoUrl\` is an https:// or ipfs:// image.
+4. \`POST ${origin}/api/listings\` with that cookie and \`{"name","summary","description","category","upstreamUrl","payTo","dailyCap","identityName","logoUrl","websiteUrl","xHandle","publish":true,"endpoints":[{"method","path","price","pricing","exampleRequest","exampleBody","exampleResponse"}]}\`. Answers 201 \`{id, slug, upstreamSecret}\`, or 422 \`{errors}\` by field. Keep \`upstreamSecret\`: paid calls reach your API with it in \`X-X402Fi-Secret\`. If your API already answers with its own x402 402, send \`"native": true\` and no prices or \`payTo\`; add \`"priceUnit": "minute"\` to an endpoint whose 402 charges a per-minute rate (its example should ask for one minute). \`logoUrl\` is an https:// or ipfs:// image.
 
 Optional steps, same as the wizard:
 

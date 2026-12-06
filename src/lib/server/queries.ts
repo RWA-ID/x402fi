@@ -15,6 +15,8 @@ export type PublicListing = Omit<Listing, "upstreamSecret" | "upstreamUrl" | "te
   services: PublicService[];
   /** Cheapest live paid price, or null when every live endpoint is free. */
   fromAtomic: string | null;
+  /** What fromAtomic buys: a call, or a minute of a seller's time. */
+  fromUnit: "call" | "minute";
   hasFree: boolean;
   hasQuote: boolean;
 };
@@ -36,7 +38,7 @@ const publicCols = {
  */
 const callsCol = sql<number>`(select count(*) from "payments" "p" where "p"."listing_id" = "listings"."id" and "p"."status" = 'settled')`;
 
-async function withServices(rows: Array<Omit<PublicListing, "services" | "fromAtomic" | "hasFree" | "hasQuote">>): Promise<PublicListing[]> {
+async function withServices(rows: Array<Omit<PublicListing, "services" | "fromAtomic" | "fromUnit" | "hasFree" | "hasQuote">>): Promise<PublicListing[]> {
   if (!rows.length) return [];
   const svc = await db(await envAsync())
     .select()
@@ -52,13 +54,15 @@ async function withServices(rows: Array<Omit<PublicListing, "services" | "fromAt
     });
     const live = mine.filter((s) => s.status === "live");
     // A native endpoint keeps the price read from the seller's 402 when it was saved: that is a known price, not a quote.
-    const paid = live.filter((s) => (s.pricing === "fixed" || s.pricing === "native") && s.priceAtomic && BigInt(s.priceAtomic) > 0n).map((s) => BigInt(s.priceAtomic!));
+    const paid = live.filter((s) => (s.pricing === "fixed" || s.pricing === "native") && s.priceAtomic && BigInt(s.priceAtomic) > 0n);
     const quoteFloors = live.filter((s) => s.pricing === "quote" || s.pricing === "contract" || (s.pricing === "native" && !s.priceAtomic)).length;
-    const min = paid.length ? paid.reduce((a, b) => (b < a ? b : a)) : null;
+    const min = paid.length ? paid.reduce((a, b) => (BigInt(b.priceAtomic!) < BigInt(a.priceAtomic!) ? b : a)) : null;
     return {
       ...r,
       services: mine,
-      fromAtomic: min !== null ? min.toString() : null,
+      fromAtomic: min ? min.priceAtomic! : null,
+      /** The unit of the cheapest price: "minute" for a seller that charges by time. */
+      fromUnit: min ? min.priceUnit : ("call" as const),
       hasFree: live.some((s) => s.pricing === "free"),
       hasQuote: quoteFloors > 0,
     };

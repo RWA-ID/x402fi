@@ -15,6 +15,8 @@ export interface ServiceInput {
   exampleBody?: string | null;
   acceptsFile?: boolean;
   price?: string | null;
+  /** "minute" only for a native endpoint, whose own server charges the rate times the minutes asked for. */
+  priceUnit?: "call" | "minute";
   quotePath?: string | null;
   maxPrice?: string | null;
   exampleRequest?: string | null;
@@ -68,6 +70,10 @@ export function validateService(i: ServiceInput, current?: Patch): { ok: true; v
       return undefined;
     }
   };
+  if (i.priceUnit !== undefined) {
+    if (i.priceUnit !== "call" && i.priceUnit !== "minute") e.priceUnit = "Per call or per minute.";
+    out.priceUnit = i.priceUnit;
+  }
   const price = money("price", i.price);
   if (price !== undefined) out.priceAtomic = price;
   const max = money("maxPrice", i.maxPrice);
@@ -108,6 +114,12 @@ export function validateService(i: ServiceInput, current?: Patch): { ok: true; v
   if (merged.acceptsFile && merged.method !== "POST") {
     if (i.acceptsFile === true) e.acceptsFile ??= "Only a POST endpoint can take a file.";
     else out.acceptsFile = false;
+  }
+  // x402Fi's gateway charges one fixed amount per request, so "per minute" would be a false label on
+  // anything it settles. Only a native endpoint (the seller's own 402 prices minutes x rate) can use it.
+  if (merged.priceUnit === "minute" && merged.pricing !== "native") {
+    if (i.priceUnit === "minute") e.priceUnit ??= "Only an endpoint that already speaks x402 can charge per minute: x402Fi's gateway charges a fixed price per call.";
+    else out.priceUnit = "call";
   }
   if (merged.pricing === "fixed" && !merged.priceAtomic) e.price ??= "Set a price per call.";
   if (merged.pricing === "quote") {

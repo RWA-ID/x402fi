@@ -23,6 +23,7 @@ import { TrackView } from "@/components/TrackView";
 import { listingProfile } from "@/lib/server/profile";
 import { ListingLogo } from "@/components/ListingLogo";
 import { parseContractConfig } from "@/lib/x402/contract";
+import { asUnit, perUnit } from "@/lib/priceUnit";
 import { ShareOnX } from "@/components/ShareOnX";
 import { SITE_URL, X_HANDLE, cardVersion, sharePrice, shareText, xIntentUrl } from "@/lib/share";
 
@@ -136,7 +137,7 @@ export default async function ListingPage({ params }: P) {
                     </div>
                     <div className="text-right">
                       <div className="display text-3xl">{priceLabel(s, formatUsd)}</div>
-                      <div className="text-xs text-ink-3">{s.pricing === "free" ? "no payment" : s.pricing === "quote" ? "exact price quoted per request" : s.pricing === "contract" ? "exact price by name, paid on-chain" : "per call"}</div>
+                      <div className="text-xs text-ink-3">{s.pricing === "free" ? "no payment" : s.pricing === "quote" ? "exact price quoted per request" : s.pricing === "contract" ? "exact price by name, paid on-chain" : perUnit(s.priceUnit)}</div>
                     </div>
                   </div>
                   <pre className="whitespace-pre-wrap break-all bg-forest px-5 py-4 font-mono text-[0.78rem] leading-relaxed text-forest-ink">{`${s.method} ${gateway}${ex}`}{s.pricing !== "free" ? `
@@ -252,7 +253,7 @@ function NativeEndpoint({ s, url, probe, live, payTo, slug }: { s: PublicService
         </div>
         <div className="text-right">
           <div className="display text-3xl">{probe.ok ? formatUsd(probe.quote.amount) : "—"}</div>
-          <div className="text-xs text-ink-3">paid directly to the seller</div>
+          <div className="text-xs text-ink-3">{asUnit(s.priceUnit) === "minute" ? "per minute, " : ""}paid directly to the seller</div>
         </div>
       </div>
       <pre className="whitespace-pre-wrap break-all bg-forest px-5 py-4 font-mono text-[0.78rem] leading-relaxed text-forest-ink">{curl}{`
@@ -260,7 +261,7 @@ function NativeEndpoint({ s, url, probe, live, payTo, slug }: { s: PublicService
 # The seller answers 402 itself${v1 ? " (x402 v1)" : ""}: sign USDG and retry with ${paymentHeader(probe.ok ? probe.quote.x402Version : 2)}`}</pre>
       <div className="border-t border-line px-5 py-3 text-xs text-ink-3">
         {probe.ok ? (
-          <>Read live from the seller&apos;s {v1 ? "x402 v1 " : ""}402: {formatUsd(probe.quote.amount)} USDG on Robinhood Chain to <span className="font-mono">{probe.quote.payTo.slice(0, 6)}…{probe.quote.payTo.slice(-4)}</span>
+          <>Read live from the seller&apos;s {v1 ? "x402 v1 " : ""}402: {formatUsd(probe.quote.amount)} USDG{asUnit(s.priceUnit) === "minute" ? " a minute (the example asks for one)" : ""} on Robinhood Chain to <span className="font-mono">{probe.quote.payTo.slice(0, 6)}…{probe.quote.payTo.slice(-4)}</span>
             {probe.quote.payeeName && <> · payee name <span className="font-mono">{probe.quote.payeeName}</span></>}
             {probe.quote.networks.some((n) => !isRobinhoodNetwork(n)) && <> · also accepts {probe.quote.networks.filter((n) => !isRobinhoodNetwork(n)).join(", ")}</>}.</>
         ) : (

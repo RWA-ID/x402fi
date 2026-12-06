@@ -1,0 +1,1 @@
+ALTER TABLE `services` ADD `price_unit` text DEFAULT 'call' NOT NULL;

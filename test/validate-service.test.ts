@@ -59,3 +59,23 @@ describe("validateService: accepts a file", () => {
     expect(v.ok && v.value.acceptsFile).toBe(false);
   });
 });
+
+describe("validateService: price unit", () => {
+  const native = { name: "Hire", method: "POST", path: "/jobs", pricing: "native" as const };
+  it("a native endpoint can charge per minute", () => {
+    const v = validateService({ ...native, priceUnit: "minute" });
+    expect(v.ok && v.value.priceUnit).toBe("minute");
+  });
+  it("refuses per minute on an endpoint x402Fi charges for (the gateway charges per call)", () => {
+    const v = validateService({ ...base, priceUnit: "minute" });
+    expect(v.ok).toBe(false);
+    if (!v.ok) expect(v.errors.priceUnit).toMatch(/per call/);
+  });
+  it("refuses an unknown unit", () => {
+    expect(validateService({ ...native, priceUnit: "hour" as never }).ok).toBe(false);
+  });
+  it("switching a per-minute endpoint off native resets it to per call", () => {
+    const v = validateService({ pricing: "fixed", price: "0.10" }, { name: "Hire", method: "POST", pricing: "native", priceUnit: "minute" });
+    expect(v.ok && v.value.priceUnit).toBe("call");
+  });
+});

@@ -9,7 +9,7 @@ const xLength = (text: string) => [...text].length + 1 + 23;
 
 describe("share price", () => {
   it("leads with the cheapest known per-call price", () => {
-    expect(sharePrice([svc("fixed", "10000")])).toEqual({ price: "$0.01", note: "per call", kind: "paid" });
+    expect(sharePrice([svc("fixed", "10000")])).toEqual({ price: "$0.01", note: "per call", unit: "call", kind: "paid" });
     expect(sharePrice([svc("fixed", "50000"), svc("native", "1000")]).price).toBe("$0.001");
     expect(sharePrice([svc("fixed", "50000"), svc("native", "1000")]).note).toBe("from, per call");
   });
@@ -22,6 +22,19 @@ describe("share price", () => {
   it("quote-only and empty listings show no price", () => {
     expect(sharePrice([svc("quote")])).toMatchObject({ price: null, kind: "quoted" });
     expect(sharePrice([])).toMatchObject({ price: null, kind: "none" });
+  });
+});
+
+describe("share price: per minute", () => {
+  const min = (atomic: string) => ({ pricing: "native", priceAtomic: atomic, status: "live", priceUnit: "minute" });
+  it("says per minute for a seller that charges by time (agent002)", () => {
+    expect(sharePrice([min("100000")])).toEqual({ price: "$0.10", note: "per minute", unit: "minute", kind: "paid" });
+    expect(cardTagline("paid", "minute")).toBe("Paid per minute by AI agents · USDG on Robinhood Chain");
+    expect(shareText({ name: "agent002 worker w1", summary: "" }, sharePrice([min("100000")]))).toContain("$0.10 per minute in USDG");
+  });
+  it("mixed units read as \"from\" with the cheapest price's unit", () => {
+    expect(sharePrice([min("100000"), svc("fixed", "200000")]).note).toBe("from, per minute");
+    expect(sharePrice([min("100000"), svc("fixed", "10000")]).note).toBe("from, per call");
   });
 });
 

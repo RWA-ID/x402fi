@@ -10,6 +10,7 @@
 //   "test": true                                          Test step: call each endpoint once, unpaid, before publishing
 //   "review": { "contact": "@acme", "repoUrl": "https://github.com/…", "commit": "…", "note": "…" }   Review step, after publishing
 // The publish body takes "logoUrl" (https:// or ipfs:// image), "websiteUrl" and "xHandle" too.
+// With "native": true, an endpoint can carry "priceUnit": "minute" when its 402 charges by the minute.
 //
 // One wallet does it all: it signs in, pays for the name (the name goes to the payer), owns the
 // name and writes its records. The name costs USDG; its records cost a little ETH for gas on

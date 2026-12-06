@@ -94,6 +94,8 @@ export async function discoveryFeed(origin: string, q: DiscoveryQuery = {}) {
             category: l.category,
             method: s.method,
             pricing: "native",
+            // The 402's amount is a per-minute rate (for the example request's one minute).
+            ...(s.priceUnit === "minute" ? { priceUnit: "minute" as const } : {}),
             settlement: "direct",
             paymentHeader: paymentHeader(p.quote.x402Version),
             payeeName,

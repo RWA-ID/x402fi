@@ -80,6 +80,12 @@ export const services = sqliteTable(
     path: text("path").notNull().default("/"),
     pricing: text("pricing", { enum: ["free", "fixed", "quote", "contract", "native"] }).notNull().default("fixed"),
     priceAtomic: text("price_atomic"),
+    /**
+     * What one priceAtomic buys: a call, or a minute of the seller's time. Only a native
+     * endpoint can be "minute": its own server multiplies the rate by the minutes asked
+     * for. x402Fi's gateway charges a fixed amount per request, so proxied ones are "call".
+     */
+    priceUnit: text("price_unit", { enum: ["call", "minute"] }).notNull().default("call"),
     quotePath: text("quote_path"),
     maxPriceAtomic: text("max_price_atomic"),
     /** For pricing "contract": JSON { address, kind: "label-registrar", labelSuffix? }. */

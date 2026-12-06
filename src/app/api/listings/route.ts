@@ -22,6 +22,8 @@ export interface EndpointInput {
   price?: string | null;
   /** Proxied listings: "free" forwards without payment. Omitted = fixed price. */
   pricing?: "free" | "fixed";
+  /** Native listings only: "minute" when the price in the endpoint's 402 is a per-minute rate. Default "call". */
+  priceUnit?: "call" | "minute";
   exampleRequest?: string | null;
   exampleBody?: string | null;
   exampleResponse?: string | null;
@@ -37,7 +39,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const seller = await currentSeller();
   if (!seller) return Response.json({ error: "Sign in first." }, { status: 401 });
-  const input = (await req.json()) as ListingInput & { publish?: boolean; native?: boolean; exampleBody?: string | null; endpoints?: EndpointInput[]; logoUrl?: string | null; websiteUrl?: string | null; xHandle?: string | null };
+  const input = (await req.json()) as ListingInput & { publish?: boolean; native?: boolean; priceUnit?: "call" | "minute"; exampleBody?: string | null; endpoints?: EndpointInput[]; logoUrl?: string | null; websiteUrl?: string | null; xHandle?: string | null };
   // Optional profile (logo, website, X), so an agent publishing from code needs no second call.
   const profile = parseProfileFields(input);
   if (!profile.ok) return Response.json({ errors: profile.errors }, { status: 422 });
@@ -81,6 +83,9 @@ export async function POST(req: Request) {
   if (input.native && eps.length) input.payTo ||= "0x0000000000000000000000000000000000000001"; // replaced by the probed payTo below
   const v = validateListing(input);
   if (!v.ok) return Response.json({ errors: v.errors }, { status: 422 });
+  // Legacy single-endpoint shape: the unit sits on the listing body.
+  if (input.priceUnit !== undefined && input.priceUnit !== "call" && input.priceUnit !== "minute") return Response.json({ errors: { priceUnit: "Per call or per minute." } }, { status: 422 });
+  if (input.priceUnit === "minute" && !input.native) return Response.json({ errors: { priceUnit: "Only an endpoint that already speaks x402 can charge per minute: x402Fi's gateway charges a fixed price per call." } }, { status: 422 });
   // A payee name must be held by the signed-in wallet (no borrowing coinbase.eth).
   if (v.value.identityName) {
     const held = await sellerHoldsNameError(await envAsync(), v.value.identityName, seller);
@@ -101,6 +106,7 @@ export async function POST(req: Request) {
       path: ep.path || "/",
       pricing: input.native ? "native" : isFree(ep) ? "free" : "fixed",
       price: input.native || isFree(ep) ? null : ep.price,
+      ...(ep.priceUnit !== undefined ? { priceUnit: ep.priceUnit } : {}),
       exampleRequest: ep.exampleRequest ?? null,
       exampleBody: ep.exampleBody ?? null,
       exampleResponse: ep.exampleResponse ?? null,
@@ -171,6 +177,7 @@ export async function POST(req: Request) {
       path: "/",
       pricing: native ? "native" : "fixed",
       priceAtomic: v.value.priceAtomic, // for native: the probed price, informational
+      priceUnit: native && input.priceUnit === "minute" ? "minute" : "call",
       exampleBody: native && v.value.method === "POST" ? (input.exampleBody?.trim() || "{}") : null,
       exampleRequest: v.value.exampleRequest,
       exampleResponse: v.value.exampleResponse,

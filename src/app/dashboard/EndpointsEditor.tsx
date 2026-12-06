@@ -1,20 +1,21 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { atomicToUsd, formatUsd } from "@/lib/x402/money";
+import { asUnit, priceWithUnit, type PriceUnit } from "@/lib/priceUnit";
 
 interface Svc {
   id: string; name: string; summary: string; method: string; path: string;
-  pricing: "free" | "fixed" | "quote" | "contract" | "native"; priceAtomic: string | null; quotePath: string | null; maxPriceAtomic: string | null;
+  pricing: "free" | "fixed" | "quote" | "contract" | "native"; priceAtomic: string | null; priceUnit?: PriceUnit; quotePath: string | null; maxPriceAtomic: string | null;
   exampleRequest: string | null; exampleBody: string | null; acceptsFile: boolean; exampleResponse: string | null; status: "live" | "paused";
 }
 interface Form {
   name: string; summary: string; method: "GET" | "POST"; path: string;
-  pricing: "free" | "fixed" | "quote" | "native"; price: string; quotePath: string; maxPrice: string; exampleRequest: string; exampleBody: string; acceptsFile: boolean; exampleResponse: string;
+  pricing: "free" | "fixed" | "quote" | "native"; priceUnit: PriceUnit; price: string; quotePath: string; maxPrice: string; exampleRequest: string; exampleBody: string; acceptsFile: boolean; exampleResponse: string;
 }
-const EMPTY: Form = { name: "", summary: "", method: "GET", path: "/", pricing: "fixed", price: "0.01", quotePath: "", maxPrice: "", exampleRequest: "", exampleBody: "", acceptsFile: false, exampleResponse: "" };
+const EMPTY: Form = { name: "", summary: "", method: "GET", path: "/", pricing: "fixed", priceUnit: "call", price: "0.01", quotePath: "", maxPrice: "", exampleRequest: "", exampleBody: "", acceptsFile: false, exampleResponse: "" };
 
 const toForm = (s: Svc): Form => ({
-  name: s.name, summary: s.summary, method: s.method as Form["method"], path: s.path, pricing: s.pricing === "contract" ? "quote" : s.pricing,
+  name: s.name, summary: s.summary, method: s.method as Form["method"], path: s.path, pricing: s.pricing === "contract" ? "quote" : s.pricing, priceUnit: asUnit(s.priceUnit),
   price: s.priceAtomic ? atomicToUsd(s.priceAtomic) : "", quotePath: s.quotePath ?? "", maxPrice: s.maxPriceAtomic ? atomicToUsd(s.maxPriceAtomic) : "",
   exampleRequest: s.exampleRequest ?? "",
   exampleBody: s.exampleBody ?? "",
@@ -43,6 +44,8 @@ export function EndpointsEditor({ listingId, slug, onChange }: { listingId: stri
       maxPrice: form.pricing === "quote" ? form.maxPrice : null,
       quotePath: form.pricing === "quote" ? form.quotePath : null,
       acceptsFile: form.method === "POST" && form.pricing !== "native" && form.acceptsFile,
+      // Only a native endpoint can charge by the minute; the gateway charges per call.
+      priceUnit: form.pricing === "native" ? form.priceUnit : "call",
     };
     const r = await fetch(editing === "new" ? `/api/listings/${listingId}/services` : `/api/services/${editing}`, {
       method: editing === "new" ? "POST" : "PATCH",
@@ -79,7 +82,7 @@ export function EndpointsEditor({ listingId, slug, onChange }: { listingId: stri
                 {s.name}
               </div>
               <div className="break-all font-mono text-xs text-ink-3">
-                {s.method} /g/{slug}{s.path === "/" ? "" : s.path} · {s.pricing === "native" ? `already x402, paid directly${s.priceAtomic ? ` (${formatUsd(s.priceAtomic)})` : ""}` : s.pricing === "free" ? "free" : s.pricing === "contract" ? `on-chain, up to ${s.maxPriceAtomic ? formatUsd(s.maxPriceAtomic) : "?"}` : s.pricing === "quote" ? `quoted, up to ${s.maxPriceAtomic ? formatUsd(s.maxPriceAtomic) : "?"}` : s.priceAtomic ? formatUsd(s.priceAtomic) : "?"}
+                {s.method} /g/{slug}{s.path === "/" ? "" : s.path} · {s.pricing === "native" ? `already x402, paid directly${s.priceAtomic ? ` (${priceWithUnit(formatUsd(s.priceAtomic), s.priceUnit)})` : ""}` : s.pricing === "free" ? "free" : s.pricing === "contract" ? `on-chain, up to ${s.maxPriceAtomic ? formatUsd(s.maxPriceAtomic) : "?"}` : s.pricing === "quote" ? `quoted, up to ${s.maxPriceAtomic ? formatUsd(s.maxPriceAtomic) : "?"}` : s.priceAtomic ? formatUsd(s.priceAtomic) : "?"}
               </div>
             </div>
             <div className="flex gap-1.5">
@@ -124,7 +127,18 @@ export function EndpointsEditor({ listingId, slug, onChange }: { listingId: stri
             </div>
           )}
           {form.pricing === "native" && (
-            <p className="rounded-lg bg-bg p-3 text-xs text-ink-2">Your endpoint at this path already answers 402 in USDG on Robinhood Chain. x402Fi reads its price and payTo when you save, lists it, and buyers pay you directly.</p>
+            <>
+              <p className="rounded-lg bg-bg p-3 text-xs text-ink-2">Your endpoint at this path already answers 402 in USDG on Robinhood Chain. x402Fi reads its price and payTo when you save, lists it, and buyers pay you directly.</p>
+              <div>
+                <span className="eyebrow">You charge</span>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {([["call", "Per call"], ["minute", "Per minute"]] as const).map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => set("priceUnit", k)} className={`rounded-full border px-3 py-1.5 text-sm ${form.priceUnit === k ? "border-ink bg-ink text-bg" : "border-line text-ink-2"}`}>{l}</button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-ink-3">{errors.priceUnit ?? (form.priceUnit === "minute" ? "Your 402 asks for your rate times the minutes requested. Make the example ask for one minute, so the price x402Fi reads is your per-minute rate." : "One price for each call.")}</p>
+              </div>
+            </>
           )}
           <Input label="Example (optional)" value={form.exampleRequest} onChange={(v) => set("exampleRequest", v)} placeholder="/alice or ?q=1" />
           {form.method === "POST" && (

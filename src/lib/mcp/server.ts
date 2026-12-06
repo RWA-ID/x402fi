@@ -22,6 +22,7 @@ import { robinhoodClient } from "@/lib/server/clients";
 import { getAddress, isAddress, parseAbi, toHex } from "viem";
 import { searchItems } from "./search";
 import { listingForPayTo, nativePaymentHeader, paymentPayloadFor, prepareCall, prepareNativeCall, refusalHint, typedDataFor, type NativePreparedCall, type PreparedCall } from "./paidCall";
+import { asUnit } from "@/lib/priceUnit";
 
 export const MCP_VERSION = "0.3.0";
 
@@ -54,9 +55,11 @@ const fail = (message: string) => ({ content: [{ type: "text" as const, text: me
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 
-function priceFields(pricing: string, atomic: string | null | undefined) {
-  if (!atomic) return { price_usd: null, price_is_ceiling: false };
-  return { price_usd: atomicToUsd(atomic), price_is_ceiling: pricing === "quote" || pricing === "contract" };
+function priceFields(pricing: string, atomic: string | null | undefined, unit: unknown = "call") {
+  // price_unit "minute": price_usd is a per-minute rate; the seller's 402 charges rate x the minutes asked for.
+  const price_unit = asUnit(unit);
+  if (!atomic) return { price_usd: null, price_is_ceiling: false, price_unit };
+  return { price_usd: atomicToUsd(atomic), price_is_ceiling: pricing === "quote" || pricing === "contract", price_unit };
 }
 
 export function createServer(origin: string): McpServer {
@@ -92,7 +95,7 @@ export function createServer(origin: string): McpServer {
           category: i.metadata.category,
           method: i.metadata.method,
           pricing: i.metadata.pricing,
-          ...priceFields(i.metadata.pricing, acceptAmount(i.accepts[0])),
+          ...priceFields(i.metadata.pricing, acceptAmount(i.accepts[0]), "priceUnit" in i.metadata ? i.metadata.priceUnit : "call"),
           network: i.accepts[0].network,
           x402_version: i.x402Version,
           payee_name: i.metadata.payeeName ?? null,
@@ -140,7 +143,7 @@ export function createServer(origin: string): McpServer {
             name: s.name,
             method: s.method,
             pricing: s.pricing,
-            ...priceFields(s.pricing, atomic),
+            ...priceFields(s.pricing, atomic, s.priceUnit),
             paid_directly_to_seller: s.pricing === "native",
             ...(s.pricing === "free" ? {} : { x402_version: version, payment_header: paymentHeader(version) }),
             how_to_call: bazaarExtension(s, new URL(url).pathname).info,

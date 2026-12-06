@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Ctx) {
       priceNote: p.kind === "quoted" ? "" : p.note,
       payeeName: l.identityName,
       payeeVerified,
-      tagline: cardTagline(p.kind),
+      tagline: cardTagline(p.kind, p.unit),
       logo: logoUrl,
     },
     origin,

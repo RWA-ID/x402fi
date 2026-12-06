@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatUsd } from "@/lib/x402/money";
+import { slashUnit } from "@/lib/priceUnit";
 import type { PublicListing } from "@/lib/server/queries";
 import type { CardListing } from "@/lib/server/payeeBadges";
 import { ListingLogo } from "./ListingLogo";
@@ -53,7 +54,7 @@ function UsdgToken({ size = 24 }: { size?: number }) {
   return <img src="/usdg-token.png" alt="USDG" width={size} height={size} className="shrink-0" style={{ width: size, height: size }} />;
 }
 
-/** USDG token + "0.01 / call", "From 0.01", "Free", "Priced per request". */
+/** USDG token + "0.01 / call" (or "/ min"), "From 0.01", "Free", "Priced per request". */
 export function PriceSummary({ l }: { l: PublicListing }) {
   const live = l.services.filter((s) => s.status === "live");
   const paidCount = live.filter((s) => s.pricing !== "free").length;
@@ -64,7 +65,7 @@ export function PriceSummary({ l }: { l: PublicListing }) {
         {!single && <span className="text-sm text-ink-3">From</span>}
         <UsdgToken />
         <span className="font-serif text-[30px] leading-none">{formatUsd(l.fromAtomic).replace(/^\$/, "")}</span>
-        <span className="text-sm text-ink-3">/ call</span>
+        <span className="text-sm text-ink-3">{slashUnit(l.fromUnit)}</span>
         {l.hasFree && <span className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-2">+ free</span>}
       </div>
     );
