@@ -1,4 +1,5 @@
 import "server-only";
+import { HOP, relayFreeResponse } from "./freeRelay";
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { getAddress } from "viem";
 import { listings, payments, services, type Listing, type Service } from "@/db/schema";
@@ -32,11 +33,6 @@ const UPSTREAM_TIMEOUT_MS = 25_000;
 const GATEWAY_MIN_VALIDITY_SECONDS = BigInt(UPSTREAM_TIMEOUT_MS / 1000 + 15);
 const QUOTE_TIMEOUT_MS = 8_000;
 const MAX_BODY = 1_000_000;
-const HOP = new Set([
-  "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade",
-  "host", "cookie", "authorization", "content-length", "cf-connecting-ip", "x-forwarded-for", "x-real-ip",
-  "payment-signature", "x-payment",
-]);
 const EXPOSE = "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-X402Fi-Receipt, X-X402Fi-Response-SHA256";
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -192,12 +188,7 @@ export async function handleGateway(req: Request, slug: string, path: string[]):
   if (service.pricing === "free") {
     try {
       const up = await forward(listing, req, requestPath, incoming.search, null, body);
-      const out = new Headers();
-      up.headers.forEach((val, key) => {
-        if (!HOP.has(key.toLowerCase()) && key.toLowerCase() !== "set-cookie" && key.toLowerCase() !== "content-encoding") out.set(key, val);
-      });
-      out.set("access-control-allow-origin", "*");
-      return new Response(req.method === "HEAD" ? null : await up.arrayBuffer(), { status: up.status, headers: out });
+      return await relayFreeResponse(up, req.method);
     } catch (err) {
       const msg = err instanceof UnsafeUrlError ? err.message : (err as Error).name === "TimeoutError" ? "upstream_timeout" : "upstream_unreachable";
       return json(502, { error: "The service did not answer.", detail: msg });

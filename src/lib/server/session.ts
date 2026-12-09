@@ -36,6 +36,19 @@ export async function destroySession() {
   (await cookies()).delete(COOKIE);
 }
 
+/**
+ * KV key that blocks a seller wallet (value is the reason, for the record).
+ * A blocked wallet cannot sign in, and an existing session reads as signed out,
+ * so it can neither create listings nor flip hidden ones back to live.
+ * Kept in KV, not the public repo, so a block needs no deploy:
+ *   wrangler kv key put --remote --binding KV "blocked:seller:0xabc…" "reason"
+ */
+export const blockedSellerKey = (address: string) => `blocked:seller:${address.toLowerCase()}`;
+
+export async function isBlockedSeller(address: string): Promise<boolean> {
+  return (await (await envAsync()).KV.get(blockedSellerKey(address))) !== null;
+}
+
 /** The signed-in seller's address, or null. */
 export async function currentSeller(): Promise<Address | null> {
   const raw = (await cookies()).get(COOKIE)?.value;
@@ -45,9 +58,11 @@ export async function currentSeller(): Promise<Address | null> {
   if (Number(exp) < Date.now() / 1000) return null;
   const expected = await hmac(await secret(), `${addr}.${exp}`);
   if (!timingSafeEqual(sig, expected)) return null;
+  let address: Address;
   try {
-    return getAddress(addr);
+    address = getAddress(addr);
   } catch {
     return null;
   }
+  return (await isBlockedSeller(address)) ? null : address;
 }

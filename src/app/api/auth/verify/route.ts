@@ -2,7 +2,7 @@ import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { createPublicClient, http, getAddress, type Hex } from "viem";
 import { mainnet } from "viem/chains";
 import { envAsync, db } from "@/lib/server/env";
-import { createSession } from "@/lib/server/session";
+import { createSession, isBlockedSeller } from "@/lib/server/session";
 import { sellers } from "@/db/schema";
 
 export async function POST(req: Request) {
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
   if (!ok) return Response.json({ error: "Signature did not verify." }, { status: 401 });
   await e.KV.delete(`siwe:${fields.nonce}`);
   const address = getAddress(fields.address);
+  if (await isBlockedSeller(address)) return Response.json({ error: "This wallet can't sign in to x402Fi." }, { status: 403 });
   await db(e).insert(sellers).values({ address }).onConflictDoNothing();
   await createSession(address);
   return Response.json({ address });
