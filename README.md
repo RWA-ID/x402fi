@@ -69,7 +69,7 @@ x402Fi packages that into a product businesses and institutions can use without 
 | **Native x402 listings** | Sellers whose endpoint already charges with x402 list it as is: x402Fi reads the price, `payTo` and payee name from their 402 and buyers pay the seller **directly**. x402Fi never proxies, settles or takes a fee on these. x402 v1 and v2 endpoints both list; a v1 endpoint is labelled as v1 everywhere, with the `X-PAYMENT` header. "Try it" is for proxied endpoints only. |
 | **Priors credit records** | Listings show the payout wallet's [Priors](https://priors.trade) record (ERC-8004 agent credit on Robinhood Chain): score, loans repaid, defaults. |
 | **HoodFi payee names** | A `*.hoodfi.eth` name, native to Robinhood Chain, can be the payee name: its records are written in one Robinhood Chain transaction, and sellers can register one in the wizard over x402. |
-| **Security reviews** | Independent code reviews by [HEY Research Lab](https://heyresearch.xyz), in a review program run with x402Fi. A seller requests one in the wizard or dashboard; HEY signs each state (EIP-712) and a reviewed endpoint shows HEY's line, the commit, the report and a signed proof. See [Security reviews](#security-reviews-hey-research-lab). |
+| **Security reviews** | Independent code reviews by [HEY Research Lab](https://heyresearch.xyz), in a review program run with x402Fi. A seller requests one in the wizard or dashboard, HEY quotes it and is paid directly; HEY signs each state (EIP-712) and a reviewed endpoint shows HEY's line, the commit, the report and a signed proof. See [Security reviews](#security-reviews-hey-research-lab). |
 | **Listing wizard** | Six steps: service → endpoints (as many as you sell, each with its own path and price, or free) → name → connection test → security review (optional) → publish. Proxied or native. The name step suggests payee names from the service name, checked live on HoodFi Names (Robinhood Chain, USDG) and x402 Identity (Ethereum), registers them in place, and reads an existing name's records first so a name already set up needs no signature. |
 | **Dashboard** | Revenue, a 30-day chart, ledger, CSV export, pause, payout rotation, upstream secret rotation, profile and endpoint editing (price, free, example request/body/response), and the security review panel (request, submit fixes, cancel). A notice names any live paid endpoint without an example response, since that is what agents read before paying. |
 | **Example responses** | Each endpoint can show what a successful call returns: on the listing page, and as the `bazaar` output example in the feed and MCP. Text that looks like JSON must parse. |
@@ -245,19 +245,20 @@ curl -X POST "https://x402fi.dev/g/ipfs-pinning/pin?name=hello.json" -H "content
 
 ## Security reviews (HEY Research Lab)
 
-A review program run in collaboration with [HEY Research Lab](https://heyresearch.xyz). Free for listers today. One review per endpoint; rules in `src/lib/reviews.ts`.
+A review program run in collaboration with [HEY Research Lab](https://heyresearch.xyz). Reviews are paid: HEY quotes the lister after a first look, and the lister pays HEY directly, at the prices on [heyresearch.xyz/security](https://heyresearch.xyz/security). x402Fi takes no part in the payment, and listing fees and ranking are unchanged. One review per endpoint; rules in `src/lib/reviews.ts`.
 
 | State | Set by | Buyers see |
 |---|---|---|
-| `requested` | the lister (wizard "Review" step or dashboard) | "Review in progress" |
+| `requested` | the lister (wizard "Review" step or dashboard) | nothing yet: HEY quotes it first |
+| `accepted` | HEY, signed, once the review is agreed and paid (only from `requested`) | "Review in progress" |
 | `findings_sent` | HEY, signed | "Review in progress" |
 | `fixes_submitted` | the lister, naming the commit with the fixes | "Review in progress" |
 | `reviewed` | HEY, signed, after re-testing at a pinned commit | HEY's line, commit, date, report, signed proof |
 | `withdrawn` | HEY, signed | nothing: the review comes off the listing |
 
-The three in-progress states look the same in public, by design, so nobody can tell findings exist before they are fixed. A `reviewed` endpoint falls back to **out of date** once its method, path or upstream URL changes (`reviewTarget()`).
+A request alone shows nothing in public, so an unpaid request never reads as a review under way. The three in-progress states (`accepted`, `findings_sent`, `fixes_submitted`) look the same in public, by design, so nobody can tell findings exist before they are fixed. A `reviewed` endpoint falls back to **out of date** once its method, path or upstream URL changes (`reviewTarget()`).
 
-**Signatures.** HEY POSTs `{ message, signature }` to `/api/reviews/hey`. EIP-712 domain `{ name: "HEY Security Review", version: "1" }` (no chainId, no verifyingContract), primary type `Review(string listing, string endpoint, string commit, string reportUrl, string state, uint64 issuedAt)`. The signature must recover to an address in `HEY_REVIEW_SIGNERS`; HEY publishes its signer at `https://heyresearch.xyz/api/v1/security-review/signer`. `issuedAt` must increase per endpoint (checked against the row and the signed-event log, so a replay is `409`) and must not predate the lister's latest request. `reviewed` needs a 7 to 64 hex commit and an https `reportUrl`. Every applied message is kept in `review_events`.
+**Signatures.** HEY POSTs `{ message, signature }` to `/api/reviews/hey`. EIP-712 domain `{ name: "HEY Security Review", version: "1" }` (no chainId, no verifyingContract), primary type `Review(string listing, string endpoint, string commit, string reportUrl, string state, uint64 issuedAt)`. The signature must recover to an address in `HEY_REVIEW_SIGNERS`; HEY publishes its signer at `https://heyresearch.xyz/api/v1/security-review/signer`. `issuedAt` must increase per endpoint (checked against the row and the signed-event log, so a replay is `409`) and must not predate the lister's latest request. `reviewed` needs a 7 to 64 hex commit and an https `reportUrl`; `accepted` is refused unless the endpoint's review is `requested`. Every applied message is kept in `review_events`.
 
 **Wording** (agreed with HEY): the reviewed line is exactly "Independent review by HEY Research Lab, findings fixed and re-tested". Say "collaboration" or "review program"; never "audited", "safe", "partner", "certified" or "verified by". The home page card (`ReviewProgramCard`, `/#security-reviews`) carries HEY's disclaimer: a review covers the reviewed commit only, is not a guarantee about the endpoint or its operator, is not an audit or an endorsement, and HEY can withdraw it.
 
@@ -324,7 +325,7 @@ The facilitator settles what it is given: it receives no proof of the seller's r
 | `POST /api/reviews` | signed-in lister | Request a review: `{ listingId, serviceIds?, repoUrl?, commit?, contact, note? }` (default: every live endpoint). |
 | `PATCH /api/reviews/<serviceId>` | signed-in lister | `{ action: "fixes_submitted", commit, note? }` after findings, or `{ action: "cancel" }`. |
 | `POST /api/reviews/hey` | HEY (signed) | Apply a signed state; `GET` describes the format and lists the configured signers. |
-| `GET /api/reviews/requests` | HEY (`Bearer HEY_REVIEW_FEED_TOKEN`) | Open requests with repo, commit, contact and endpoint details. |
+| `GET /api/reviews/requests` | HEY (`Bearer HEY_REVIEW_FEED_TOKEN`) | Open requests (to quote) and reviews under way, with repo, commit, contact and endpoint details. |
 | `GET /api/reviews/proof/<serviceId>` | public | The signed `reviewed` message, domain, types and signature, to check against HEY's published signer. `404` unless the endpoint is currently reviewed. |
 
 ## Data model

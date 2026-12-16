@@ -8,8 +8,8 @@ import { REVIEWED_LINE, REVIEWER } from "@/lib/reviews";
  */
 export function ReviewProgramCard() {
   const steps = [
-    ["Request", "A seller asks for a review when listing, or later from the dashboard. It is free."],
-    ["Review", `${REVIEWER.name} reads the endpoint's code at a pinned commit and sends its findings privately.`],
+    ["Request", `A seller asks for a review when listing, or later from the dashboard. ${REVIEWER.name} quotes it, and the seller pays HEY directly.`],
+    ["Review", `Once it is paid, ${REVIEWER.name} reads the endpoint's code at a pinned commit and sends its findings privately.`],
     ["Re-test", "The seller fixes them, HEY re-tests, and signs the result. Only then does the listing show it."],
   ];
   return (
@@ -37,7 +37,8 @@ export function ReviewProgramCard() {
               <span>{REVIEWED_LINE}</span>
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link href="/sell/new" className="btn btn-primary">Request a free review</Link>
+              <Link href="/sell/new" className="btn btn-primary">Request a review</Link>
+              <a href={REVIEWER.pricesUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">Prices</a>
               <Link href="/dashboard" className="btn btn-ghost">From your dashboard</Link>
             </div>
           </div>

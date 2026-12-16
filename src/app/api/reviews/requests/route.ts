@@ -11,7 +11,8 @@ function timingSafeEqual(a: string, b: string) {
 }
 
 /**
- * HEY Research Lab's feed of reviews in progress (requested, findings_sent, fixes_submitted).
+ * HEY Research Lab's feed of open reviews: requests to quote (requested) and reviews under way
+ * (accepted, findings_sent, fixes_submitted).
  * Private: needs `authorization: Bearer <HEY_REVIEW_FEED_TOKEN>`. Carries the lister's repo,
  * commit, contact and API base URL, which they agreed to share when they asked for a review.
  */
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
   if (!token || !got || !timingSafeEqual(got, token)) return Response.json({ error: "Unauthorized." }, { status: 401 });
 
   const d = db(e);
-  const rows = await d.select().from(reviews).where(inArray(reviews.state, ["requested", "findings_sent", "fixes_submitted"])).orderBy(desc(reviews.updatedAt)).limit(200);
+  const rows = await d.select().from(reviews).where(inArray(reviews.state, ["requested", "accepted", "findings_sent", "fixes_submitted"])).orderBy(desc(reviews.updatedAt)).limit(200);
   if (!rows.length) return Response.json({ requests: [] });
   const svc = await d.select().from(services).where(inArray(services.id, rows.map((r) => r.serviceId)));
   const ls = await d.select({ id: listings.id, slug: listings.slug, name: listings.name, upstreamUrl: listings.upstreamUrl, status: listings.status }).from(listings).where(inArray(listings.id, [...new Set(rows.map((r) => r.listingId))]));

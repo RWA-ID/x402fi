@@ -60,7 +60,7 @@ Optional steps, same as the wizard:
 
 - Name: a HoodFi name (\`yourname.hoodfi.eth\`, Robinhood Chain only). Check it with \`GET ${origin}/api/names/suggest?label=yourname\`, buy it by paying the 402 of \`POST ${origin}/g/hoodfi-names/register/yourname\` (the name goes to the paying wallet, which must be the signed-in one), write its payee records in one Robinhood Chain transaction, confirm with \`GET ${origin}/api/names/check?name=…&payTo=…\`, then send \`identityName\`. x402 Identity names are minted on Ethereum and are offered in the wizard only.
 - Test: \`POST ${origin}/api/listings/check-upstream\` with \`{"url","method"}\` calls your endpoint once, unpaid.
-- Review: after publishing, \`POST ${origin}/api/reviews\` with \`{"listingId","contact","repoUrl","commit","note"}\` asks HEY Research Lab to review your endpoints.
+- Review: after publishing, \`POST ${origin}/api/reviews\` with \`{"listingId","contact","repoUrl","commit","note"}\` asks HEY Research Lab to review your endpoints. Reviews are paid to HEY directly after a quote (prices: https://heyresearch.xyz/security); the request is private until HEY accepts it.
 - Later: \`PATCH ${origin}/api/listings/{id}\` changes the logo, website, X handle, status, payout wallet or payee name, or rotates the secret.
 
 Everything above in one runnable script: [scripts/list-from-code.mjs](https://github.com/RWA-ID/x402fi/blob/main/scripts/list-from-code.mjs). Full example, field limits and categories: [List from code](${origin}/developers#list-from-code).

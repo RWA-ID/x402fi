@@ -157,7 +157,7 @@ const listTestReview = `// Test (optional, before publishing): call one endpoint
 POST /api/listings/check-upstream   { "url": "https://api.acme.com/rates?pair=EURUSD", "method": "GET" }
                                   → { ok, status, ms, contentType, sample }
 
-// Review (optional, after publishing): ask HEY Research Lab to review your endpoints.
+// Review (optional, after publishing): ask HEY Research Lab for a paid review of your endpoints.
 POST /api/reviews   { "listingId": "<id from publish>", "contact": "you@acme.com or @acme",
                       "repoUrl": "https://github.com/acme/api", "commit": "<hash>", "note": "…",
                       "endpointKeys": ["GET /rates"] }    // optional: all live endpoints by default
@@ -234,7 +234,7 @@ export default function Developers() {
 
         <h3 className="mt-8 font-mono text-lg text-ink">Test and Review (optional)</h3>
         <Code>{listTestReview}</Code>
-        <p className="mt-3 text-sm">A review request needs a contact (3 to 200 characters); the repository link must be https and the commit a 7 to 64 character hex hash. The listing is live either way, and shows &quot;Review in progress&quot; until HEY Research Lab signs off.</p>
+        <p className="mt-3 text-sm">A review request needs a contact (3 to 200 characters); the repository link must be https and the commit a 7 to 64 character hex hash. The listing is live either way. A review is paid to HEY Research Lab directly, after a quote (<a className="underline" href="https://heyresearch.xyz/security" target="_blank" rel="noopener noreferrer">prices</a>); the request stays private until HEY accepts it, and the listing then shows &quot;Review in progress&quot; until HEY signs off.</p>
       </Section>
 
       <Section id="facilitator" title="Facilitator">
