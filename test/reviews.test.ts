@@ -91,6 +91,18 @@ describe("signed review states", () => {
     expect(await apply(msg({ reportUrl: "http://heyresearch.xyz/r/1" }))).toMatchObject({ ok: false, status: 422 });
   });
 
+  it("accepted answers an open request only, and needs no commit or report", async () => {
+    const a = await apply(msg({ state: "accepted", commit: "", reportUrl: "" }));
+    expect(a).toMatchObject({ ok: true, next: { state: "accepted" } });
+    for (const state of ["accepted", "findings_sent", "fixes_submitted", "reviewed", "withdrawn"] as const) {
+      expect(await apply(msg({ state: "accepted", commit: "", reportUrl: "" }), { current: row({ state }) })).toMatchObject({ ok: false, status: 409 });
+    }
+  });
+
+  it("findings_sent can follow accepted, or an open request directly", async () => {
+    expect(await apply(msg({ state: "findings_sent", commit: "", reportUrl: "" }), { current: row({ state: "accepted", lastIssuedAt: NOW - 60 }) })).toMatchObject({ ok: true, next: { state: "findings_sent" } });
+  });
+
   it("findings_sent and withdrawn need no commit or report", async () => {
     const f = await apply(msg({ state: "findings_sent", commit: "", reportUrl: "" }));
     expect(f).toMatchObject({ ok: true, next: { state: "findings_sent" } });
@@ -108,9 +120,14 @@ describe("signed review states", () => {
 describe("what buyers see", () => {
   const reviewed = row({ state: "reviewed", reviewedCommit: COMMIT, reportUrl: "https://heyresearch.xyz/r/1", reviewedAt: NOW, reviewedTarget: TARGET, signer: hey.address });
 
-  it("requested, findings_sent and fixes_submitted look identical, so findings never show before they are fixed", () => {
-    const faces = (["requested", "findings_sent", "fixes_submitted"] as const).map((state) => publicReview(row({ state }), TARGET));
+  it("accepted, findings_sent and fixes_submitted look identical, so findings never show before they are fixed", () => {
+    const faces = (["accepted", "findings_sent", "fixes_submitted"] as const).map((state) => publicReview(row({ state }), TARGET));
     expect(faces).toEqual([{ status: "in_progress" }, { status: "in_progress" }, { status: "in_progress" }]);
+  });
+
+  it("a request HEY has not accepted shows nothing, even on an endpoint reviewed before", () => {
+    expect(publicReview(row({ state: "requested" }), TARGET)).toBeNull();
+    expect(publicReview({ ...reviewed, state: "requested" }, TARGET)).toBeNull();
   });
 
   it("reviewed shows commit, report, date and signer", () => {
@@ -136,6 +153,7 @@ describe("lister moves", () => {
   it("follows the agreed states", () => {
     expect(listerCan(null)).toEqual({ request: true, submitFixes: false, cancel: false });
     expect(listerCan("requested")).toEqual({ request: false, submitFixes: false, cancel: true });
+    expect(listerCan("accepted")).toEqual({ request: false, submitFixes: false, cancel: true });
     expect(listerCan("findings_sent")).toEqual({ request: false, submitFixes: true, cancel: true });
     expect(listerCan("fixes_submitted")).toEqual({ request: false, submitFixes: false, cancel: true });
     expect(listerCan("reviewed")).toEqual({ request: true, submitFixes: false, cancel: false });

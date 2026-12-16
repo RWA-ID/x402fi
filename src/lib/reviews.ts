@@ -1,25 +1,28 @@
 import { getAddress, isAddress, recoverTypedDataAddress, type Hex } from "viem";
 
 /**
- * Independent security reviews by HEY Research Lab (agreed with HEY 2026-11-16).
+ * Independent security reviews by HEY Research Lab (agreed with HEY 2026-11-16; paid since 2026-12-16).
  *
  * One review per endpoint. Who may set each state:
- *   requested        the lister (wizard or dashboard)
+ *   requested        the lister (wizard or dashboard); private until HEY accepts it
+ *   accepted         HEY, signed, once the review is agreed and paid (only from "requested")
  *   findings_sent    HEY, signed
  *   fixes_submitted  the lister, after findings_sent, naming the commit with the fixes
  *   reviewed         HEY, signed, after re-testing the fixes at a specific commit
  *   withdrawn        HEY, signed (e.g. a regression)
  *
- * In public, requested / findings_sent / fixes_submitted all read "Review in progress", so
- * nobody can tell findings exist before they are fixed. Only "reviewed" shows HEY's line,
+ * Reviews are paid: HEY quotes the lister after a first look and is paid directly by the lister
+ * (x402Fi takes no part in the payment). A request alone shows nothing in public, so an unpaid
+ * request never reads as a review under way. In public, accepted / findings_sent / fixes_submitted
+ * all read "Review in progress", so nobody can tell findings exist before they are fixed. Only "reviewed" shows HEY's line,
  * and it falls back to "out of date" once the endpoint's method, path or upstream changes.
  * Never call anything "audited" or "safe".
  */
 
-export const REVIEW_STATES = ["requested", "findings_sent", "fixes_submitted", "reviewed", "withdrawn"] as const;
+export const REVIEW_STATES = ["requested", "accepted", "findings_sent", "fixes_submitted", "reviewed", "withdrawn"] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
 /** The states only HEY's signature can set. */
-export const SIGNED_STATES = ["findings_sent", "reviewed", "withdrawn"] as const;
+export const SIGNED_STATES = ["accepted", "findings_sent", "reviewed", "withdrawn"] as const;
 export type SignedState = (typeof SIGNED_STATES)[number];
 
 export const REVIEWER = {
@@ -27,7 +30,12 @@ export const REVIEWER = {
   url: "https://heyresearch.xyz",
   x: "heyresearch",
   logo: "/partners/hey-research-lab.svg",
+  /** HEY's public prices and terms for a review. */
+  pricesUrl: "https://heyresearch.xyz/security",
 } as const;
+
+/** One line on what a review costs and who is paid, said the same way everywhere. */
+export const REVIEW_PRICE_LINE = "A paid review: HEY Research Lab quotes you after a first look, and you pay HEY directly.";
 
 /** HEY's exact public wording for a reviewed endpoint. */
 export const REVIEWED_LINE = "Independent review by HEY Research Lab, findings fixed and re-tested";
@@ -136,6 +144,7 @@ export async function applySignedReview(opts: {
   if (m.issuedAt <= floor) return { ok: false, status: 409, error: "A newer or identical message was already applied (issuedAt)." };
   if (opts.requestedAt !== null && m.issuedAt < opts.requestedAt - MAX_FUTURE_SKEW) return { ok: false, status: 409, error: "issuedAt is before the lister's current request: it is about older code." };
   const state = m.state as SignedState;
+  if (state === "accepted" && current.state !== "requested") return { ok: false, status: 409, error: "accepted only answers an open request." };
   if (state === "reviewed") {
     if (!COMMIT_RE.test(m.commit)) return { ok: false, status: 422, error: "reviewed needs the reviewed commit hash (7-64 lowercase hex)." };
     if (!isHttpsUrl(m.reportUrl)) return { ok: false, status: 422, error: "reviewed needs an https:// reportUrl." };
@@ -144,7 +153,7 @@ export async function applySignedReview(opts: {
   const base = { ...current, state, lastIssuedAt: m.issuedAt, signer };
   const next: ReviewRow = state === "reviewed"
     ? { ...base, reviewedCommit: m.commit, reportUrl: m.reportUrl, reviewedAt: m.issuedAt, reviewedTarget: opts.target }
-    : base; // findings_sent / withdrawn keep the last reviewed details for the record, but they are no longer shown
+    : base; // accepted / findings_sent / withdrawn keep the last reviewed details for the record, but they are no longer shown
   return { ok: true, signer, next };
 }
 
@@ -153,18 +162,22 @@ export function listerCan(state: ReviewState | null): { request: boolean; submit
   return {
     request: state === null || state === "withdrawn" || state === "reviewed",
     submitFixes: state === "findings_sent",
-    cancel: state === "requested" || state === "findings_sent" || state === "fixes_submitted",
+    cancel: state === "requested" || state === "accepted" || state === "findings_sent" || state === "fixes_submitted",
   };
 }
 
-/** The public face of a review. Never distinguishes requested / findings_sent / fixes_submitted. */
+/**
+ * The public face of a review. Never distinguishes accepted / findings_sent / fixes_submitted.
+ * A request HEY has not accepted yet shows nothing: it is not a review under way.
+ */
 export type PublicReview =
   | { status: "in_progress" }
   | { status: "reviewed" | "out_of_date"; commit: string; reportUrl: string; reviewedAt: number; signer: string };
 
 export function publicReview(row: ReviewRow | null, targetNow: string | null): PublicReview | null {
   if (!row) return null;
-  if (row.state === "requested" || row.state === "findings_sent" || row.state === "fixes_submitted") return { status: "in_progress" };
+  if (row.state === "requested") return null;
+  if (row.state === "accepted" || row.state === "findings_sent" || row.state === "fixes_submitted") return { status: "in_progress" };
   if (row.state !== "reviewed" || !row.reviewedCommit || !row.reportUrl || !row.reviewedAt || !row.signer) return null;
   const stale = !targetNow || row.reviewedTarget !== targetNow;
   return { status: stale ? "out_of_date" : "reviewed", commit: row.reviewedCommit, reportUrl: row.reportUrl, reviewedAt: row.reviewedAt, signer: row.signer };

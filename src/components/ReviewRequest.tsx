@@ -1,5 +1,5 @@
 "use client";
-import { REVIEWER } from "@/lib/reviews";
+import { REVIEW_PRICE_LINE, REVIEWER } from "@/lib/reviews";
 
 export interface ReviewDraft {
   want: boolean;
@@ -21,10 +21,14 @@ export function ReviewIntro() {
       <div className="text-sm text-ink-2">
         <p>
           <a href={REVIEWER.url} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline-offset-2 hover:underline">{REVIEWER.name}</a> reviews your
-          endpoint&apos;s code, sends you any findings privately, and re-tests once you&apos;ve fixed them. Free for now.
+          endpoint&apos;s code, sends you any findings privately, and re-tests once you&apos;ve fixed them.
         </p>
         <p className="mt-2">
-          Your listing shows <strong>Review in progress</strong> until HEY signs the result. Then it shows
+          {REVIEW_PRICE_LINE} x402Fi takes no part in the payment. Prices and terms:{" "}
+          <a href={REVIEWER.pricesUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">heyresearch.xyz/security</a>.
+        </p>
+        <p className="mt-2">
+          Once HEY accepts the review, your listing shows <strong>Review in progress</strong> until HEY signs the result. Then it shows
           &ldquo;Independent review by HEY Research Lab, findings fixed and re-tested&rdquo; with the report and the reviewed commit,
           and it&apos;s featured in the marketplace. Only HEY can set that, and it marks itself out of date if the endpoint changes.
         </p>

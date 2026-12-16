@@ -9,7 +9,8 @@ const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { year
 
 /**
  * An endpoint's HEY Research Lab review, on the endpoint card next to Try it.
- * "in_progress" covers requested / findings sent / fixes submitted alike, by design.
+ * "in_progress" covers accepted / findings sent / fixes submitted alike, by design. A request HEY
+ * has not accepted yet has no badge.
  * Wording is HEY's: never "audited" or "safe".
  */
 export function ReviewBadge({ review, serviceId }: { review: PublicReview; serviceId: string }) {

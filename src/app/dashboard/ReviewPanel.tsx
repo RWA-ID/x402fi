@@ -13,7 +13,8 @@ export interface DashEndpoint {
 
 /** The lister's own view: the private states too (findings sent), which buyers never see. */
 const LABEL: Record<ReviewState, string> = {
-  requested: "Requested · waiting for HEY",
+  requested: "Requested · HEY will send you a quote",
+  accepted: "Accepted · HEY is reviewing",
   findings_sent: "Findings sent to you · fix them, then submit the commit",
   fixes_submitted: "Fixes submitted · HEY is re-testing",
   reviewed: "Reviewed",
@@ -39,7 +40,7 @@ export function ReviewPanel({ listingId, endpoints, reload, notify }: { listingI
     setBusy(false);
     if (!res.ok) { setErrors(j.errors ?? { endpoints: j.error ?? "Could not send the request." }); return; }
     setOpen(false); setR({ ...EMPTY_REVIEW, want: true });
-    notify(`Review requested for ${j.requested?.length ?? 0} endpoint${j.requested?.length === 1 ? "" : "s"}. HEY Research Lab will contact you.`);
+    notify(`Review requested for ${j.requested?.length ?? 0} endpoint${j.requested?.length === 1 ? "" : "s"}. HEY Research Lab will contact you with a quote.`);
     reload();
   };
   const act = async (id: string, body: object) => {
@@ -65,17 +66,18 @@ export function ReviewPanel({ listingId, endpoints, reload, notify }: { listingI
   if (!any && !open) {
     return (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4 text-sm">
-        {header("Get an independent security review. Reviewed listings are featured.")}
+        {header(<>Get an independent security review, paid to HEY (<a href={REVIEWER.pricesUrl} target="_blank" rel="noopener noreferrer" className="underline">prices</a>). Reviewed listings are featured.</>)}
         {requestable.length > 0 && <button className="btn btn-ghost py-1.5" onClick={() => setOpen(true)}>Request a review</button>}
       </div>
     );
   }
   const reviewed = endpoints.filter((e) => e.review?.state === "reviewed" && !e.review.outOfDate).length;
   const withReview = endpoints.filter((e) => e.review).length;
+  const quoting = endpoints.filter((e) => e.review?.state === "requested").length;
   return (
     <div className="mt-4 rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {header(withReview ? (reviewed ? <span className="text-good">{reviewed} of {withReview} endpoint{withReview === 1 ? "" : "s"} reviewed</span> : "In progress") : "Request a review")}
+        {header(withReview ? (reviewed ? <span className="text-good">{reviewed} of {withReview} endpoint{withReview === 1 ? "" : "s"} reviewed</span> : quoting === withReview ? "Waiting for HEY's quote" : "In progress") : "Request a review")}
         {!open && requestable.length > 0 && <button className="btn btn-ghost py-1.5 text-sm" onClick={() => setOpen(true)}>Request a review</button>}
       </div>
       {any && (
@@ -94,7 +96,10 @@ export function ReviewPanel({ listingId, endpoints, reload, notify }: { listingI
                 {rv.state === "reviewed" && rv.reportUrl && (
                   <p className="mt-1 text-xs text-ink-3">Commit <span className="font-mono">{rv.reviewedCommit?.slice(0, 7)}</span> · <a href={rv.reportUrl} target="_blank" rel="noopener noreferrer" className="underline">report</a></p>
                 )}
-                {(rv.state === "requested" || rv.state === "findings_sent" || rv.state === "fixes_submitted") && (
+                {rv.state === "requested" && (
+                  <p className="mt-1 text-xs text-ink-3">Buyers see nothing yet: &ldquo;Review in progress&rdquo; shows once HEY accepts the review.{rv.commit ? <> Commit <span className="font-mono">{rv.commit.slice(0, 7)}</span>.</> : null}</p>
+                )}
+                {(rv.state === "accepted" || rv.state === "findings_sent" || rv.state === "fixes_submitted") && (
                   <p className="mt-1 text-xs text-ink-3">Buyers see &ldquo;Review in progress&rdquo;.{rv.commit ? <> Commit <span className="font-mono">{rv.commit.slice(0, 7)}</span>.</> : null}</p>
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">

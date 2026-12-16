@@ -163,7 +163,7 @@ export const gatewaySettles = sqliteTable(
 
 /**
  * An independent security review of one endpoint by HEY Research Lab (see lib/reviews).
- * Lister-set states: requested, fixes_submitted. HEY-signed: findings_sent, reviewed, withdrawn.
+ * Lister-set states: requested, fixes_submitted. HEY-signed: accepted, findings_sent, reviewed, withdrawn.
  * Repo, commit, contact and note are private to the lister and HEY (served on HEY's keyed feed).
  */
 export const reviews = sqliteTable(
@@ -171,7 +171,7 @@ export const reviews = sqliteTable(
   {
     serviceId: text("service_id").primaryKey().references(() => services.id),
     listingId: text("listing_id").notNull().references(() => listings.id),
-    state: text("state", { enum: ["requested", "findings_sent", "fixes_submitted", "reviewed", "withdrawn"] }).notNull(),
+    state: text("state", { enum: ["requested", "accepted", "findings_sent", "fixes_submitted", "reviewed", "withdrawn"] }).notNull(),
     repoUrl: text("repo_url"),
     /** The lister's commit: the one to review, then the one with the fixes. */
     commit: text("commit"),

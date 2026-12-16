@@ -8,7 +8,8 @@ import { listerCan, validateRequest } from "@/lib/reviews";
  * The lister asks HEY Research Lab to review endpoints of their listing.
  * Body: { listingId, serviceIds?: string[] | endpointKeys?: string[] ("GET /v1/rates"; default: every live endpoint),
  *         repoUrl?, commit?, contact, note? }.
- * Endpoints already requested or in review are left as they are.
+ * Endpoints already requested or in review are left as they are. A request is private until
+ * HEY Research Lab quotes it, is paid and signs "accepted" (see lib/reviews).
  */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { listingId?: string; serviceIds?: unknown; endpointKeys?: unknown; repoUrl?: unknown; commit?: unknown; contact?: unknown; note?: unknown };
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
     if (!listerCan(cur).request) { skipped.push(id); continue; }
     requested.push(id);
     // A re-request after "reviewed" or "withdrawn" keeps the earlier reviewed details on the row,
-    // but the endpoint shows "Review in progress" until HEY signs again.
+    // but the endpoint shows no review until HEY signs again ("accepted", then the result).
     writes.push(cur
       ? d.update(reviews).set(fields).where(and(eq(reviews.serviceId, id), eq(reviews.listingId, listing.id)))
       : d.insert(reviews).values({ serviceId: id, listingId: listing.id, ...fields }));

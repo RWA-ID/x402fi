@@ -9,7 +9,7 @@ type Ctx = { params: Promise<{ serviceId: string }> };
 /**
  * The lister's moves on one endpoint's review:
  *   { action: "fixes_submitted", commit, note? }  after HEY sent findings
- *   { action: "cancel" }                           withdraw a request still in progress
+ *   { action: "cancel" }                           withdraw a request, or a review still in progress
  * "reviewed" is never set here: only HEY's signature sets it (POST /api/reviews/hey).
  */
 export async function PATCH(req: Request, { params }: Ctx) {

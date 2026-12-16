@@ -498,7 +498,7 @@ function StepReview({ d, set, errors }: StepProps) {
   const setR = (p: Partial<ReviewDraft>) => set("review", { ...r, ...p });
   return (
     <div className="space-y-6">
-      <Heading title="Security review (optional)" sub="Ask for an independent review of your endpoints. You can also do this later from your dashboard." />
+      <Heading title="Security review (optional)" sub="Ask for an independent, paid review of your endpoints. You can also do this later from your dashboard." />
       <div className="card space-y-5 p-5">
         <ReviewIntro />
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3">
@@ -529,7 +529,7 @@ function StepLive({ d, onDone }: { d: Draft; onDone: () => void }) {
     }) }).catch(() => null);
     const j = r ? ((await r.json().catch(() => ({}))) as { requested?: string[]; error?: string; errors?: Record<string, string> }) : {};
     setReviewNote(r?.ok
-      ? { ok: true, text: `Review requested from HEY Research Lab for ${j.requested?.length ?? 0} endpoint${j.requested?.length === 1 ? "" : "s"}. Your listing shows "Review in progress"; HEY will contact you.` }
+      ? { ok: true, text: `Review requested from HEY Research Lab for ${j.requested?.length ?? 0} endpoint${j.requested?.length === 1 ? "" : "s"}. HEY will contact you with a quote; your listing shows "Review in progress" once HEY accepts it.` }
       : { ok: false, text: `Your listing is live, but the review request didn't go through (${j.error ?? Object.values(j.errors ?? {})[0] ?? "network error"}). Request it from your dashboard.` });
   };
   const publish = async () => {
@@ -584,7 +584,7 @@ function StepLive({ d, onDone }: { d: Draft; onDone: () => void }) {
               ["Name", d.name], ["Summary", d.summary], ["Category", d.category], ["Base URL", d.upstreamUrl],
               ["Payout wallet", d.payTo], ["Daily limit", d.dailyCap ? `$${d.dailyCap}` : "None"],
               ["Named payee", d.identityName || "None yet (add one any time)"],
-              ["Security review", d.review.want ? "Request from HEY Research Lab on publish" : "Not requested (request one any time)"],
+              ["Security review", d.review.want ? "Request from HEY Research Lab on publish (paid to HEY, quoted first)" : "Not requested (request one any time)"],
             ].map(([k, v]) => (
               <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[10rem_1fr]">
                 <dt className="text-ink-3">{k}</dt>

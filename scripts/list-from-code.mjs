@@ -166,7 +166,7 @@ log("publish", `live at ${X}/market/${out.slug}`);
 // PATCH /api/listings/{id} {"rotateSecret": true}.)
 log("secret", out.upstreamSecret);
 
-// ---- 5. Review (optional): ask HEY Research Lab to review the endpoints ----------------------
+// ---- 5. Review (optional): ask HEY Research Lab for a paid review (quoted first) -------------
 if (review) {
   const r = await api("/api/reviews", { method: "POST", body: JSON.stringify({ listingId: out.id, ...review }) });
   const j = await json(r);
