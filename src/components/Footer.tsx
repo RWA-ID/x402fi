@@ -44,6 +44,22 @@ export function Footer() {
               </svg>
               GitHub
             </a>
+            <a
+              href="https://x402-list.com/facilitators/x402fi?utm_source=badge&utm_medium=referral&utm_campaign=embed"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 block w-fit"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://x402-list.com/badge/facilitators/x402fi.svg?data=settlers&theme=light"
+                alt="Facilitator on x402-list"
+                height={28}
+                className="h-7 w-auto"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            </a>
           </div>
           {cols.map((c) => (
             <div key={c.title}>

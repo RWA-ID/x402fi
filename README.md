@@ -10,6 +10,8 @@ x402Fi lets any business sell an API, a data feed, an AI agent or an on-chain pr
 - **Discovery feed (machine-readable):** https://x402fi.dev/api/discovery/resources
 - **Contact:** contact@x402fi.dev · X: [@x402fi_](https://x.com/x402fi_)
 
+[![Facilitator on x402-list](https://x402-list.com/badge/facilitators/x402fi.svg?data=settlers&theme=light)](https://x402-list.com/facilitators/x402fi?utm_source=badge&utm_medium=referral&utm_campaign=embed)
+
 > x402Fi is non-custodial software operated by Only Buy Bitcoin LLC. It never holds user funds. See [Terms](https://x402fi.dev/terms), [Privacy](https://x402fi.dev/privacy) and [Disclaimer](https://x402fi.dev/disclaimer).
 
 ---
