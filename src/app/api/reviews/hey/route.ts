@@ -3,7 +3,7 @@ import { isHex } from "viem";
 import { listings, reviewEvents, reviews, services } from "@/db/schema";
 import { db, envAsync } from "@/lib/server/env";
 import { toRow } from "@/lib/server/reviews";
-import { applySignedReview, parseReviewMessage, parseSigners, reviewTarget, REVIEW_DOMAIN, REVIEW_TYPES } from "@/lib/reviews";
+import { applySignedReview, parseReviewMessage, parseSigners, reviewTarget, REVIEW_DOMAIN, REVIEW_TYPES, SIGNED_STATES } from "@/lib/reviews";
 
 /**
  * HEY Research Lab posts a signed review state here: { message, signature }.
@@ -18,7 +18,7 @@ export async function GET() {
     domain: REVIEW_DOMAIN,
     types: REVIEW_TYPES,
     primaryType: "Review",
-    states: ["findings_sent", "reviewed", "withdrawn"],
+    states: SIGNED_STATES,
     notes: [
       "listing = the listing slug; endpoint = the x402Fi endpoint id from GET /api/reviews/requests.",
       "issuedAt (unix seconds) must increase per endpoint and be on or after the lister's latest request.",
