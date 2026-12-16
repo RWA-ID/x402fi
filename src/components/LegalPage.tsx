@@ -5,7 +5,7 @@ export const LEGAL = {
   site: "x402Fi",
   domain: "x402fi.dev",
   email: "contact@x402fi.dev",
-  effective: "November 8, 2026",
+  effective: "December 16, 2026",
 } as const;
 
 const PAGES = [

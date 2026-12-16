@@ -26,6 +26,7 @@ export default function Privacy() {
         <li><strong>Real-payer numbers.</strong> We read x402 payments in USDG to listed payout wallets from Robinhood Chain, which is public. Each listing shows how many wallets paid it and, for wallets with a public name (an ENS or .asi primary name, or a HoodFi name they hold), that name and how many payments it made. Wallets without a name are only counted.</li>
         <li><strong>Payment ledger.</strong> For each paid call: payer and payee wallet addresses, amount, transaction hash, the request path, status and timing. Sellers see the ledger for their own listings and can export it.</li>
         <li><strong>Listing stats.</strong> We count, per listing and day, how often its page is viewed, how many different visitors view it, how often Try it is pressed and how often agents look it up over MCP. Sellers see these counts for their own listings. To count a visitor once a day we keep a hash of the IP address and browser with a random value that changes every day; the hashes and those values are deleted after two days, so a visitor cannot be followed from one day to the next. No cookie is set and no IP address is stored for this.</li>
+        <li><strong>Security review requests.</strong> If you ask for a security review: the contact you give (for example an email address or a social handle), and the repository link, commit and note you add. These are not shown publicly.</li>
         <li><strong>Technical data.</strong> Our hosting provider (Cloudflare) processes IP addresses, request metadata and logs to deliver and protect the Service. We use these only for security, debugging and abuse prevention.</li>
         <li><strong>Email.</strong> If you write to <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>, we receive your email address and message.</li>
       </ul>
@@ -56,6 +57,7 @@ export default function Privacy() {
       <ul>
         <li><strong>Sellers</strong> receive the paying wallet address with each paid request, and see payments to their listings.</li>
         <li><strong>Service providers</strong> who run parts of the Service for us: Cloudflare (hosting, database, email forwarding), Reown/WalletConnect (wallet connections), and blockchain RPC providers such as Alchemy (reading and submitting transactions).</li>
+        <li><strong>HEY Research Lab</strong>, only if you request a security review: your review request (contact, repository link, commit, note) and the reviewed endpoints&rsquo; details, including your API&rsquo;s URL but not its secret header, so HEY can quote you, contact you and do the review. HEY handles them under its own terms.</li>
         <li><strong>Public blockchains</strong>, by the nature of on-chain payments.</li>
         <li><strong>Authorities</strong>, when required by law or to protect rights, safety and the Service.</li>
       </ul>

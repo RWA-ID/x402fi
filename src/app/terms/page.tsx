@@ -65,9 +65,10 @@ export default function Terms() {
       <H>6. Fees</H>
       <p>
         Listing a service is free and {LEGAL.site} currently takes no percentage of payments. {LEGAL.site} pays the network fee
-        (gas) to settle payments; to keep this sustainable, paid calls have a minimum price of $0.01. The only optional paid step
-        offered in the listing flow is registering an x402 Identity name, which is a separate third-party service with its own
-        price, paid on Ethereum. We may introduce or change fees for future use; changes will not apply to payments already made.
+        (gas) to settle payments; to keep this sustainable, paid calls have a minimum price of $0.01. The optional paid steps
+        offered in the listing flow are separate third-party services with their own prices: registering a payee name (an x402
+        Identity name, paid on Ethereum, or a HoodFi name, paid on Robinhood Chain) and a security review by HEY Research Lab,
+        paid to HEY directly (see section 8). We may introduce or change fees for future use; changes will not apply to payments already made.
       </p>
 
       <H>7. Identity names and Verified Payee</H>
@@ -78,7 +79,22 @@ export default function Terms() {
         statement about the seller&rsquo;s identity, quality or legality.
       </p>
 
-      <H>8. Prohibited use</H>
+      <H>8. Security reviews</H>
+      <p>
+        Sellers can ask HEY Research Lab, an independent third party, to review the code behind their endpoints. A review is a
+        separate agreement between you and HEY: HEY sets its prices and terms (published at{" "}
+        <a href="https://heyresearch.xyz/security" target="_blank" rel="noopener noreferrer">heyresearch.xyz/security</a>), quotes
+        you, and you pay HEY directly. {LEGAL.site} is not a party to that agreement, does not receive, hold or refund any part of
+        that payment, and is not responsible for HEY&rsquo;s work, timing or findings.
+      </p>
+      <p>
+        A listing shows &ldquo;Review in progress&rdquo; only once HEY accepts the review, and shows a review result only when HEY
+        signs it. A review covers the code at the reviewed commit only. It is not a guarantee about the endpoint or its seller, and
+        it is not an audit or an endorsement by HEY or by us. HEY can withdraw a review, and a review is marked out of date when
+        the endpoint changes.
+      </p>
+
+      <H>9. Prohibited use</H>
       <p>You may not use the Service to:</p>
       <ul>
         <li>sell or buy anything illegal, or facilitate fraud, money laundering, terrorist financing, sanctions evasion or other financial crime;</li>
@@ -89,21 +105,21 @@ export default function Terms() {
         <li>scrape, copy or resell the Service except through its public interfaces.</li>
       </ul>
 
-      <H>9. Third-party services</H>
+      <H>10. Third-party services</H>
       <p>
         The Service relies on third parties we do not control, including Robinhood Chain, the USDG stablecoin issued by Paxos,
         Ethereum and ENS, wallet providers and WalletConnect/Reown, RPC providers and Cloudflare. Their availability, behavior and
         terms are their own. We are not responsible for them.
       </p>
 
-      <H>10. Intellectual property</H>
+      <H>11. Intellectual property</H>
       <p>
         The Service, its software, design and content belong to us or our licensors, except for content you submit. You keep
         ownership of your listing content and grant us a worldwide, non-exclusive, royalty-free license to host, display, index
         and distribute it (including in the public discovery feed) to operate and promote the Service.
       </p>
 
-      <H>11. Disclaimers</H>
+      <H>12. Disclaimers</H>
       <p>
         THE SERVICE IS PROVIDED &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo;, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR
         IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. We do not warrant that
@@ -111,7 +127,7 @@ export default function Terms() {
         transactions are irreversible and smart contracts may contain bugs. See the <Link href="/disclaimer">Disclaimer</Link>.
       </p>
 
-      <H>12. Limitation of liability</H>
+      <H>13. Limitation of liability</H>
       <p>
         TO THE FULLEST EXTENT PERMITTED BY LAW, {LEGAL.entity.toUpperCase()} AND ITS MEMBERS, OFFICERS, EMPLOYEES AND AGENTS WILL NOT BE LIABLE
         FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF PROFITS, REVENUE,
@@ -120,20 +136,20 @@ export default function Terms() {
         limitations, so some of these may not apply to you.
       </p>
 
-      <H>13. Indemnity</H>
+      <H>14. Indemnity</H>
       <p>
         You will defend, indemnify and hold harmless {LEGAL.entity} from any claims, losses and expenses (including reasonable
         legal fees) arising from your listings, your services, your use of the Service or your breach of these Terms or any law.
       </p>
 
-      <H>14. Suspension and termination</H>
+      <H>15. Suspension and termination</H>
       <p>
         You may stop using the Service at any time and may pause or delist your services from the dashboard. We may suspend or
         end your access, or remove listings, at any time. Records of payments already settled on-chain cannot be removed from
         the blockchain. Sections that by their nature should survive termination will survive.
       </p>
 
-      <H>15. Governing law and disputes</H>
+      <H>16. Governing law and disputes</H>
       <p>
         These Terms are governed by the laws of the State of Delaware, USA, without regard to its conflict-of-laws rules. Any
         dispute arising from or relating to these Terms or the Service will be brought exclusively in the state or federal
@@ -141,13 +157,13 @@ export default function Terms() {
         <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> and try in good faith to resolve it informally for 30 days.
       </p>
 
-      <H>16. Changes</H>
+      <H>17. Changes</H>
       <p>
         We may update these Terms. We will change the effective date above, and material changes will be posted on the Service.
         Continued use after changes take effect means you accept them.
       </p>
 
-      <H>17. Contact</H>
+      <H>18. Contact</H>
       <p>
         {LEGAL.entity} · <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
       </p>

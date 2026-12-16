@@ -81,7 +81,7 @@ export function ReviewFields({ r, set, errors, endpoints }: {
       <label className="block">
         <span className="eyebrow">How HEY can reach you</span>
         <input className="field mt-2" value={r.contact} onChange={(e) => set({ contact: e.target.value })} placeholder="you@acme.com, @acme on X or Telegram" spellCheck={false} autoCapitalize="none" />
-        <span className={`mt-1.5 block text-sm ${errors.contact ? "text-bad" : "text-ink-3"}`}>{errors.contact ?? "Findings come to you here, privately."}</span>
+        <span className={`mt-1.5 block text-sm ${errors.contact ? "text-bad" : "text-ink-3"}`}>{errors.contact ?? "HEY sends your quote and any findings here, privately."}</span>
       </label>
       <label className="block">
         <span className="eyebrow">Note for HEY (optional)</span>
