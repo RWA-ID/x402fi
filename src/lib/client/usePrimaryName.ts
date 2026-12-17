@@ -3,7 +3,7 @@ import { useEnsAvatar, useEnsName, useEnsText } from "wagmi";
 import { mainnet } from "wagmi/chains";
 
 /** Our Pinata gateway serves what we pinned (HoodFi avatar uploads) at once; it 403s anything else. */
-const PINNED_GATEWAY = "https://ipfs.onchain-id.id/ipfs/";
+const PINNED_GATEWAY = "https://ipfs.hectormorel.xyz/ipfs/";
 const PUBLIC_GATEWAY = "https://ipfs.io/ipfs/";
 
 /**

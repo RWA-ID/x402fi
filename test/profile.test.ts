@@ -34,7 +34,7 @@ describe("parseLogo", () => {
     // An IPFS logo is tried on every gateway, our own first; any other link only as itself.
     expect(logoCandidates(parseLogo("ipfs://bafyabc/logo.png")!)).toEqual(IPFS_GATEWAYS.map((g) => `${g}/ipfs/bafyabc/logo.png`));
     expect(logoCandidates("https://cdn.x/logo.png")).toEqual(["https://cdn.x/logo.png"]);
-    expect(IPFS_GATEWAYS[0]).toBe("https://ipfs.onchain-id.id");
+    expect(IPFS_GATEWAYS[0]).toBe("https://ipfs.hectormorel.xyz");
   });
   it("refuses other schemes", () => {
     for (const s of ["http://cdn.x/a.png", "data:image/png;base64,AAA", "javascript:1"]) expect(() => parseLogo(s), s).toThrow();

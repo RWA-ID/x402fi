@@ -79,7 +79,7 @@ export function parseProfileFields(i: { logoUrl?: string | null; websiteUrl?: st
  * ipfs.io answered 429 for a HoodFi avatar on 2026-11-15, so the logo vanished.
  * Our own gateway holds HoodFi pins but refuses CIDs it did not pin, hence a chain.
  */
-export const IPFS_GATEWAYS = ["https://ipfs.onchain-id.id", "https://gateway.pinata.cloud", "https://ipfs.io", "https://dweb.link"];
+export const IPFS_GATEWAYS = ["https://ipfs.hectormorel.xyz", "https://gateway.pinata.cloud", "https://ipfs.io", "https://dweb.link"];
 
 /** Every URL worth trying for a logo: an IPFS link expands to each gateway, anything else is itself. */
 export function logoCandidates(url: string): string[] {
