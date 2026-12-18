@@ -13,7 +13,11 @@ export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11
 export const AUTHORIZATION_USED_TOPIC = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
 /** A block just before x402Fi's first settlement (2026-11-08, block 109,561,513). */
 export const INDEX_START_BLOCK = 109_561_000;
-/** Blocks per eth_getLogs call: 1M blocks (~30 hours) answered in ~0.4 s on 2026-12-05. */
+/**
+ * Blocks per eth_getLogs call when no dedicated key can do a backfill: 1M blocks (~30 hours)
+ * answered in ~0.4 s on 2026-12-05. Alchemy caps eth_getLogs at 10,000 blocks from 2027-02-01,
+ * so backfills go through its Transfers API instead (backfillPayments) whenever the key is set.
+ */
 export const CHUNK_BLOCKS = 1_000_000;
 /** A listing shows its payer numbers (and sorts by them) only from this many real payers. */
 export const MIN_PAYERS_SHOWN = 3;
@@ -157,4 +161,73 @@ export function payerSortKey(s: PayerStats | null | undefined): [number, number]
 /** OPERATOR_WALLETS ("0xabc…, 0xdef…") as a lower-cased set; anything that is not an address is ignored. */
 export function parseWalletList(raw: string | undefined): Set<string> {
   return new Set((raw ?? "").split(/[\s,]+/).map((a) => a.trim().toLowerCase()).filter((a) => /^0x[0-9a-f]{40}$/.test(a)));
+}
+
+/** The JSON-RPC calls a backfill needs: Alchemy's Transfers API and receipts. */
+export type RpcRequest = (method: string, params: unknown[]) => Promise<unknown>;
+/** Many calls of one method in one HTTP request (JSON-RPC batch), results in order. Throws if any fails. */
+export type RpcBatch = (method: string, paramsList: unknown[][]) => Promise<unknown[]>;
+
+/** Receipts per batch: one Worker subrequest each, however many payments a seller has. */
+export const RECEIPTS_PER_BATCH = 100;
+
+/** Transfers API pages read per address in one backfill. 1,000 transfers a page. */
+export const MAX_TRANSFER_PAGES = 20;
+
+/**
+ * Every x402 payment of `token` to `addresses` between two blocks, without eth_getLogs.
+ *
+ * Alchemy's Transfers API (`alchemy_getAssetTransfers`) lists the token transfers to an
+ * address across any range; each transaction's receipt then carries the Transfer and
+ * AuthorizationUsed logs that matchX402Transfers judges, exactly as a log scan would have.
+ * Throws on any failed call or an unfinished listing, so the caller never marks blocks scanned
+ * that were not.
+ */
+export async function backfillPayments(
+  request: RpcRequest,
+  token: string,
+  addresses: string[],
+  fromBlock: number,
+  toBlock: number,
+  batch: RpcBatch = (method, list) => Promise.all(list.map((params) => request(method, params))),
+): Promise<ChainPayment[]> {
+  const txs = new Set<string>();
+  for (const address of addresses) {
+    let pageKey: string | undefined;
+    for (let page = 0; ; page++) {
+      if (page >= MAX_TRANSFER_PAGES) throw new Error(`backfill: over ${MAX_TRANSFER_PAGES} pages of transfers to ${address}`);
+      const r = (await request("alchemy_getAssetTransfers", [{
+        fromBlock: `0x${fromBlock.toString(16)}`,
+        toBlock: `0x${toBlock.toString(16)}`,
+        toAddress: address,
+        contractAddresses: [token],
+        category: ["erc20"],
+        withMetadata: false,
+        excludeZeroValue: true,
+        maxCount: "0x3e8",
+        ...(pageKey ? { pageKey } : {}),
+      }])) as { transfers?: Array<{ hash?: string }>; pageKey?: string };
+      if (!r || !Array.isArray(r.transfers)) throw new Error("backfill: malformed Transfers API answer");
+      for (const t of r.transfers) if (typeof t.hash === "string") txs.add(t.hash.toLowerCase());
+      if (!r.pageKey) break;
+      pageKey = r.pageKey;
+    }
+  }
+  const want = new Set(addresses.map((a) => a.toLowerCase()));
+  const tokenLc = token.toLowerCase();
+  const out: ChainPayment[] = [];
+  const hashes = [...txs];
+  const receipts: unknown[] = [];
+  for (let i = 0; i < hashes.length; i += RECEIPTS_PER_BATCH)
+    receipts.push(...(await batch("eth_getTransactionReceipt", hashes.slice(i, i + RECEIPTS_PER_BATCH).map((h) => [h]))));
+  for (const [i, tx] of hashes.entries()) {
+    const receipt = receipts[i] as { status?: string; logs?: RawLog[] } | null;
+    if (!receipt || !Array.isArray(receipt.logs)) throw new Error(`backfill: no receipt for ${tx}`);
+    if (receipt.status !== "0x1") continue;
+    const logs = receipt.logs.filter((l) => (l as RawLog & { address?: string }).address?.toLowerCase() === tokenLc);
+    const transfers = logs.filter((l) => l.topics[0]?.toLowerCase() === TRANSFER_TOPIC);
+    const auths = logs.filter((l) => l.topics[0]?.toLowerCase() === AUTHORIZATION_USED_TOPIC);
+    for (const p of matchX402Transfers(transfers, auths)) if (want.has(p.payTo)) out.push(p);
+  }
+  return out;
 }

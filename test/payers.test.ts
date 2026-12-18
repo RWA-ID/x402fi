@@ -2,13 +2,16 @@ import { describe, it, expect } from "vitest";
 import {
   aggregatePayers,
   AUTHORIZATION_USED_TOPIC,
+  backfillPayments,
   INDEX_START_BLOCK,
+  MAX_TRANSFER_PAGES,
   isPartnerRegistryName,
   matchX402Transfers,
   nextScan,
   payerSortKey,
   TRANSFER_TOPIC,
   type RawLog,
+  type RpcRequest,
 } from "@/lib/payers";
 
 const addr = (c: string) => "0x" + c.repeat(40);
@@ -112,5 +115,64 @@ describe("operator wallets", () => {
     const { parseWalletList } = await import("@/lib/payers");
     expect([...parseWalletList(` ${addr("A").toUpperCase().replace("0X", "0x")}, not-an-address,,${addr("b")}\n`)]).toEqual([addr("a"), addr("b")]);
     expect(parseWalletList(undefined).size).toBe(0);
+  });
+});
+
+describe("backfillPayments", () => {
+  const USDG = addr("e");
+  const OTHER_TOKEN = addr("f");
+  const PAYOUT2 = addr("9");
+  const on = (token: string, l: RawLog) => ({ ...l, address: token });
+
+  /** Transfers API pages per address, and receipts by tx hash. */
+  function rpc(pages: Record<string, Array<{ hashes: string[] }>>, receipts: Record<string, { status: string; logs: unknown[] } | null>) {
+    const calls: Array<{ method: string; params: unknown[] }> = [];
+    const request: RpcRequest = async (method, params) => {
+      calls.push({ method, params });
+      if (method === "alchemy_getAssetTransfers") {
+        const q = params[0] as { toAddress: string; pageKey?: string; contractAddresses: string[]; fromBlock: string; toBlock: string };
+        const list = pages[q.toAddress] ?? [{ hashes: [] }];
+        const i = q.pageKey ? Number(q.pageKey) : 0;
+        return { transfers: list[i]!.hashes.map((hash) => ({ hash })), ...(i + 1 < list.length ? { pageKey: String(i + 1) } : {}) };
+      }
+      if (method === "eth_getTransactionReceipt") return receipts[(params[0] as string)] ?? null;
+      throw new Error(`unexpected ${method}`);
+    };
+    return { request, calls };
+  }
+
+  it("finds x402 payments to each address across pages, judged from the receipts", async () => {
+    const { request, calls } = rpc(
+      { [PAYOUT]: [{ hashes: ["0xT1"] }, { hashes: ["0xt2", "0xt3"] }], [PAYOUT2]: [{ hashes: ["0xt4"] }] },
+      {
+        "0xt1": { status: "0x1", logs: [on(USDG, transfer("0xt1", 1, BUYER, PAYOUT)), on(USDG, authUsed("0xt1", BUYER))] },
+        // a plain transfer, no authorization: not x402
+        "0xt2": { status: "0x1", logs: [on(USDG, transfer("0xt2", 1, BUYER, PAYOUT))] },
+        // reverted
+        "0xt3": { status: "0x0", logs: [on(USDG, transfer("0xt3", 1, BUYER, PAYOUT)), on(USDG, authUsed("0xt3", BUYER))] },
+        // a lookalike token's logs in the same receipt are ignored; the USDG payment counts
+        "0xt4": { status: "0x1", logs: [on(OTHER_TOKEN, transfer("0xt4", 1, SELLER, PAYOUT2)), on(OTHER_TOKEN, authUsed("0xt4", SELLER)), on(USDG, transfer("0xt4", 2, BUYER, PAYOUT2)), on(USDG, authUsed("0xt4", BUYER))] },
+      },
+    );
+    const out = await backfillPayments(request, USDG, [PAYOUT, PAYOUT2], INDEX_START_BLOCK, 141_000_000);
+    expect(out.map((p) => [p.txHash, p.payer, p.payTo])).toEqual([["0xt1", BUYER, PAYOUT], ["0xt4", BUYER, PAYOUT2]]);
+    const q = calls.find((c) => c.method === "alchemy_getAssetTransfers")!.params[0] as Record<string, unknown>;
+    expect(q.contractAddresses).toEqual([USDG]);
+    expect(q.fromBlock).toBe(`0x${INDEX_START_BLOCK.toString(16)}`);
+    expect(calls.some((c) => c.method === "eth_getLogs")).toBe(false);
+  });
+
+  it("only keeps payments to the addresses asked for", async () => {
+    const { request } = rpc({ [PAYOUT]: [{ hashes: ["0xt1"] }] }, {
+      "0xt1": { status: "0x1", logs: [on(USDG, transfer("0xt1", 1, BUYER, SAFE)), on(USDG, authUsed("0xt1", BUYER))] },
+    });
+    expect(await backfillPayments(request, USDG, [PAYOUT], 1, 2)).toEqual([]);
+  });
+
+  it("throws rather than returning a partial list: a missing receipt, a failed call, too many pages", async () => {
+    await expect(backfillPayments(rpc({ [PAYOUT]: [{ hashes: ["0xt1"] }] }, {}).request, USDG, [PAYOUT], 1, 2)).rejects.toThrow(/no receipt/);
+    await expect(backfillPayments(async () => { throw new Error("429"); }, USDG, [PAYOUT], 1, 2)).rejects.toThrow("429");
+    const many = Array.from({ length: MAX_TRANSFER_PAGES + 1 }, () => ({ hashes: [] as string[] }));
+    await expect(backfillPayments(rpc({ [PAYOUT]: many }, {}).request, USDG, [PAYOUT], 1, 2)).rejects.toThrow(/pages/);
   });
 });

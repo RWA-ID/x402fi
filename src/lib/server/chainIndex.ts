@@ -7,6 +7,7 @@ import { parseContractConfig } from "@/lib/x402/contract";
 import {
   aggregatePayers,
   AUTHORIZATION_USED_TOPIC,
+  backfillPayments,
   INDEX_START_BLOCK,
   matchX402Transfers,
   nextScan,
@@ -15,6 +16,8 @@ import {
   type ListingAddresses,
   type PayerStats,
   type RawLog,
+  type RpcBatch,
+  type RpcRequest,
 } from "@/lib/payers";
 import { mainnetClient } from "./clients";
 import { db, type AppEnv } from "./env";
@@ -48,10 +51,12 @@ const ASI_UNIVERSAL_RESOLVER = "0x862F5eca96515B9F53768800f03509987bf0caCA";
 const HOODFI_OWNER_API = "https://ccip.hoodfi-mcp.com/owner";
 
 /**
- * Two ways to read logs. Catching up hourly (~33k blocks): INDEXER_RPC_URL first (blockhash,
- * free tier; it answers at most 10,000 blocks per eth_getLogs, checked 2026-12-05), then the
- * dedicated key. A backfill (a new listing starts at INDEX_START_BLOCK): the dedicated Alchemy
- * key in 1M-block reads, ~44 calls once instead of ~4,300 small ones.
+ * Two ways to read. Catching up hourly (~33k blocks): eth_getLogs in 10,000-block windows,
+ * INDEXER_RPC_URL first (blockhash, free tier, capped at 10,000), then the dedicated key (Alchemy
+ * caps eth_getLogs at 10,000 blocks from 2027-02-01). A backfill (a new listing starts at
+ * INDEX_START_BLOCK, ~31M blocks back): the dedicated key's Transfers API plus one receipt per
+ * transfer (backfillPayments), never a wide eth_getLogs. Without a key, 1M-block reads on the
+ * public RPC.
  */
 const INDEXER_MAX_BLOCKS = 10_000;
 const BACKFILL_WHEN_BEHIND = 50_000;
@@ -60,8 +65,10 @@ function liveClient(e: AppEnv): PublicClient {
   return robinhoodLogs([e.INDEXER_RPC_URL, e.ROBINHOOD_RPC_URL, ROBINHOOD_RPC_DIRECT]);
 }
 
+/** Only without a dedicated key (local runs): 1M-block reads on the public RPC. */
 function backfillClient(e: AppEnv): PublicClient {
-  return robinhoodLogs([e.ROBINHOOD_RPC_URL, ROBINHOOD_RPC_DIRECT]);
+  void e;
+  return robinhoodLogs([ROBINHOOD_RPC_DIRECT]);
 }
 
 function robinhoodLogs(candidates: Array<string | undefined>): PublicClient {
@@ -70,6 +77,23 @@ function robinhoodLogs(candidates: Array<string | undefined>): PublicClient {
     chain: robinhood,
     transport: fallback(urls.map((u) => http(u, { retryCount: 1, retryDelay: 300, timeout: 20_000 })), { rank: false }),
   }) as PublicClient;
+}
+
+/** A JSON-RPC batch: one HTTP request for many calls. Throws if any call failed or is missing. */
+function rpcBatch(url: string): RpcBatch {
+  return async (method, paramsList) => {
+    const body = paramsList.map((params, id) => ({ jsonrpc: "2.0", id, method, params }));
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`batch ${method}: HTTP ${res.status}`);
+    const out = (await res.json()) as Array<{ id: number; result?: unknown; error?: { message?: string } }>;
+    if (!Array.isArray(out)) throw new Error(`batch ${method}: not a batch answer`);
+    const byId = new Map(out.map((r) => [r.id, r]));
+    return paramsList.map((_, id) => {
+      const r = byId.get(id);
+      if (!r || r.error || r.result === undefined) throw new Error(`batch ${method}: ${r?.error?.message ?? "missing answer"}`);
+      return r.result;
+    });
+  };
 }
 
 /** Live and paused listings with every address their buyers pay: the payout wallet and contract endpoints. */
@@ -127,16 +151,27 @@ export async function runChainIndex(e: AppEnv): Promise<{ scans: number; payment
     const watch = rows.map((r) => ({ address: r.address, scannedTo: r.scanned_to }));
     const behind = watch.length ? head - Math.min(...watch.map((w) => w.scannedTo)) : 0;
     const catchingUp = behind <= BACKFILL_WHEN_BEHIND;
-    const client = catchingUp ? live : backfill;
-    const plan = nextScan(watch, head, catchingUp && e.INDEXER_RPC_URL ? INDEXER_MAX_BLOCKS : undefined);
+    // A backfill with a dedicated key reads the whole gap through the Transfers API in one go;
+    // anything else is eth_getLogs, at most 10,000 blocks a call while catching up (Alchemy's
+    // cap from 2027-02-01, and the indexer RPC's).
+    const transfersApi = !catchingUp && !!e.ROBINHOOD_RPC_URL;
+    const plan = nextScan(watch, head, transfersApi ? Number.MAX_SAFE_INTEGER : catchingUp ? INDEXER_MAX_BLOCKS : undefined);
     if (!plan) break;
     scans++;
-    const range = { fromBlock: `0x${plan.fromBlock.toString(16)}`, toBlock: `0x${plan.toBlock.toString(16)}` };
-    const [transfers, auths] = (await Promise.all([
-      client.request({ method: "eth_getLogs", params: [{ address: USDG.address, topics: [TRANSFER_TOPIC, null, plan.addresses.map((a) => pad(a as `0x${string}`))], ...range }] } as never),
-      client.request({ method: "eth_getLogs", params: [{ address: USDG.address, topics: [AUTHORIZATION_USED_TOPIC], ...range }] } as never),
-    ])) as [RawLog[], RawLog[]];
-    const pays = matchX402Transfers(transfers, auths);
+    let pays;
+    if (transfersApi) {
+      const dedicated = createPublicClient({ chain: robinhood, transport: http(e.ROBINHOOD_RPC_URL!, { retryCount: 2, retryDelay: 500, timeout: 30_000 }) });
+      const request: RpcRequest = (method, params) => dedicated.request({ method, params } as never);
+      pays = await backfillPayments(request, USDG.address, plan.addresses, plan.fromBlock, plan.toBlock, rpcBatch(e.ROBINHOOD_RPC_URL!));
+    } else {
+      const client = catchingUp ? live : backfill;
+      const range = { fromBlock: `0x${plan.fromBlock.toString(16)}`, toBlock: `0x${plan.toBlock.toString(16)}` };
+      const [transfers, auths] = (await Promise.all([
+        client.request({ method: "eth_getLogs", params: [{ address: USDG.address, topics: [TRANSFER_TOPIC, null, plan.addresses.map((a) => pad(a as `0x${string}`))], ...range }] } as never),
+        client.request({ method: "eth_getLogs", params: [{ address: USDG.address, topics: [AUTHORIZATION_USED_TOPIC], ...range }] } as never),
+      ])) as [RawLog[], RawLog[]];
+      pays = matchX402Transfers(transfers, auths);
+    }
     const stmts = pays.map((p) =>
       e.DB.prepare("INSERT OR IGNORE INTO chain_payments (tx_hash, log_index, block_number, payer, pay_to, amount_atomic) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(p.txHash, p.logIndex, p.blockNumber, p.payer, p.payTo, p.amountAtomic));
