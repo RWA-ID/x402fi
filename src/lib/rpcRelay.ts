@@ -1,6 +1,13 @@
 /** Public Ethereum mainnet RPCs behind MAINNET_RPC_URL. Checked with a real eth_call 2026-12-25; eth.llamarpc.com is dead. */
 export const PUBLIC_MAINNET_RPCS = ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"];
 
+/**
+ * How long a read waits on RPC number `i` of `count`. Short while another is left to ask:
+ * from Workers, PublicNode stalled 3-8 s on about 1 call in 3 (2026-12-25) and otherwise
+ * answered in under 0.3 s.
+ */
+export const readTimeout = (i: number, count: number) => (i < count - 1 ? 1_500 : 8_000);
+
 /** Statuses that mean the RPC refused the request before acting on it: bad key, spent quota, rate limit. */
 const REFUSED = new Set([401, 402, 403, 429]);
 
@@ -11,9 +18,9 @@ const REFUSED = new Set([401, 402, 403, 429]);
  */
 export async function relayRpc(urls: string[], body: string, sends: boolean, fetcher: typeof fetch = fetch): Promise<Response> {
   let last: Response | null = null;
-  for (const url of urls) {
+  for (const [i, url] of urls.entries()) {
     try {
-      last = await fetcher(url, { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(sends ? 20_000 : 8_000) });
+      last = await fetcher(url, { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(sends ? 20_000 : readTimeout(i, urls.length)) });
     } catch {
       last = null;
       if (sends) break;
