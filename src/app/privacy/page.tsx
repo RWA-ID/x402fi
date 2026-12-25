@@ -56,7 +56,7 @@ export default function Privacy() {
       <H>Who we share it with</H>
       <ul>
         <li><strong>Sellers</strong> receive the paying wallet address with each paid request, and see payments to their listings.</li>
-        <li><strong>Service providers</strong> who run parts of the Service for us: Cloudflare (hosting, database, email forwarding), Reown/WalletConnect (wallet connections), and blockchain RPC providers such as Alchemy (reading and submitting transactions).</li>
+        <li><strong>Service providers</strong> who run parts of the Service for us: Cloudflare (hosting, database, email forwarding), Reown/WalletConnect (wallet connections), and blockchain RPC providers such as Blockhash, Alchemy, PublicNode and dRPC (reading and submitting transactions).</li>
         <li><strong>HEY Research Lab</strong>, only if you request a security review: your review request (contact, repository link, commit, note) and the reviewed endpoints&rsquo; details, including your API&rsquo;s URL but not its secret header, so HEY can quote you, contact you and do the review. HEY handles them under its own terms.</li>
         <li><strong>Public blockchains</strong>, by the nature of on-chain payments.</li>
         <li><strong>Authorities</strong>, when required by law or to protect rights, safety and the Service.</li>

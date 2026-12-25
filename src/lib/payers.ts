@@ -163,7 +163,7 @@ export function parseWalletList(raw: string | undefined): Set<string> {
   return new Set((raw ?? "").split(/[\s,]+/).map((a) => a.trim().toLowerCase()).filter((a) => /^0x[0-9a-f]{40}$/.test(a)));
 }
 
-/** The JSON-RPC calls a backfill needs: Alchemy's Transfers API and receipts. */
+/** The JSON-RPC calls a backfill needs: the Transfers API (Alchemy's method, which Blockhash serves too) and receipts. */
 export type RpcRequest = (method: string, params: unknown[]) => Promise<unknown>;
 /** Many calls of one method in one HTTP request (JSON-RPC batch), results in order. Throws if any fails. */
 export type RpcBatch = (method: string, paramsList: unknown[][]) => Promise<unknown[]>;

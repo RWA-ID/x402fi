@@ -2,6 +2,7 @@
 import { cookieStorage, createStorage, http } from "wagmi";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { defineChain, mainnet } from "@reown/appkit/networks";
+import { PUBLIC_MAINNET_RPCS } from "@/lib/rpcRelay";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_EXPLORER, ROBINHOOD_RPC_DIRECT } from "@/lib/chains";
 
 export const projectId = process.env.NEXT_PUBLIC_REOWN_PROJECT_ID || "43bdd1b8c477ac4d4a4264a14a8472f8";
@@ -9,7 +10,7 @@ export const projectId = process.env.NEXT_PUBLIC_REOWN_PROJECT_ID || "43bdd1b8c4
 const origin = typeof window !== "undefined" ? window.location.origin : "";
 /** Browser RPC goes through our Worker: the chain's endpoint sends a broken CORS header. */
 const robinhoodRpc = origin ? `${origin}/api/rpc` : ROBINHOOD_RPC_DIRECT;
-const mainnetRpc = origin ? `${origin}/api/rpc/mainnet` : "https://eth.llamarpc.com";
+const mainnetRpc = origin ? `${origin}/api/rpc/mainnet` : PUBLIC_MAINNET_RPCS[0];
 
 export const robinhoodNetwork = defineChain({
   id: ROBINHOOD_CHAIN_ID,

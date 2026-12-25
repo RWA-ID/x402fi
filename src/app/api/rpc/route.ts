@@ -1,4 +1,5 @@
 import { ROBINHOOD_RPC_DIRECT } from "@/lib/chains";
+import { relayRpc } from "@/lib/rpcRelay";
 import { envAsync } from "@/lib/server/env";
 
 /**
@@ -26,6 +27,6 @@ export async function POST(req: Request) {
     return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32601, message: "method not allowed" } }, { status: 400 });
   }
   const e = await envAsync();
-  const r = await fetch(e.ROBINHOOD_RPC_URL || ROBINHOOD_RPC_DIRECT, { method: "POST", headers: { "content-type": "application/json" }, body: text });
-  return new Response(r.body, { status: r.status, headers: { "content-type": "application/json" } });
+  const sends = calls.some((c) => (c as { method: string }).method === "eth_sendRawTransaction");
+  return relayRpc([e.ROBINHOOD_RPC_URL, ROBINHOOD_RPC_DIRECT].filter(Boolean) as string[], text, sends);
 }

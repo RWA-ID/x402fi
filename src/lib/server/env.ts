@@ -12,7 +12,7 @@ export interface AppEnv {
   SESSION_SECRET?: string;
   /** Secret: keyed Robinhood Chain RPC, preferred over the public one. */
   ROBINHOOD_RPC_URL?: string;
-  /** Secret: Ethereum mainnet RPC (Alchemy, server-only key) for ENS reads. */
+  /** Secret: Ethereum mainnet RPC (server-only key) for ENS reads and sign-in; public RPCs back it up. */
   MAINNET_RPC_URL?: string;
   /** Var: listing text scan mode, "off" (default) | "flag" | "block". See lib/textscan. */
   LISTING_TEXT_SCAN?: string;
