@@ -123,7 +123,7 @@ If the seller's API errors or times out, step 9 never happens: the authorization
                      └───────────────┬──────────────────────────────┬────────────────┘
                                      │                              │
                  Robinhood Chain (4663): USDG, settlement     Ethereum mainnet: ENS
-                 Alchemy → public RPC → Blockscout RPC        (payee names, profiles)
+                 Blockhash → public RPC → Blockscout RPC      (payee names, profiles)
 ```
 
 **Stack:** Next.js 15, React 19, TypeScript, Tailwind CSS v4, viem, wagmi, Reown AppKit, Drizzle ORM, Cloudflare Workers + D1 + KV, Vitest. Related on-chain code (the HoodFi registration contract) lives in the [`hoodfi-eth`](https://github.com/RWA-ID) repository (Foundry).
@@ -399,8 +399,8 @@ Secrets live in Cloudflare (`wrangler secret put NAME`) and locally in **`.dev.v
 |---|---|---|
 | `SESSION_SECRET` | yes | HMAC key for session cookies (64 random hex). |
 | `SETTLEMENT_PRIVATE_KEY` | yes | Settlement wallet: pays gas to submit payments. Holds ETH on Robinhood Chain only. |
-| `ROBINHOOD_RPC_URL` | strongly recommended | Dedicated Robinhood Chain RPC (e.g. Alchemy `robinhood-mainnet`). The public RPC rate-limits Cloudflare Workers. |
-| `MAINNET_RPC_URL` | recommended | Ethereum RPC for ENS reads (server-side key, no domain allowlist). |
+| `ROBINHOOD_RPC_URL` | strongly recommended | Dedicated Robinhood Chain RPC (e.g. Blockhash `robinhood-mainnet`; it must serve `alchemy_getAssetTransfers` for payer backfills). The public RPC rate-limits Cloudflare Workers. |
+| `MAINNET_RPC_URL` | recommended | Ethereum RPC for ENS reads and sign-in (server-side key, no domain allowlist). Public RPCs back it up. |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | optional | Reown/WalletConnect project ID (a default is built in). |
 | `HEY_REVIEW_SIGNERS` | for reviews | Comma-separated addresses allowed to sign review states (HEY's published signer; add the new one before removing the old when HEY rotates). Unset = signed states answer `503`. |
 | `HEY_REVIEW_FEED_TOKEN` | for reviews | Bearer token for HEY's `GET /api/reviews/requests`. Shared with HEY privately; rotate with a new `wrangler secret put`. |
