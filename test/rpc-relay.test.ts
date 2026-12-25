@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relayRpc, rpcBatchCall } from "@/lib/rpcRelay";
+import { readTimeout, relayRpc, rpcBatchCall } from "@/lib/rpcRelay";
 
 /** A fetch that answers from a script, one entry per call, and records the URLs asked. */
 function script(answers: Array<Response | Error>) {
@@ -31,6 +31,14 @@ describe("relayRpc", () => {
     const timedOut = script([new Error("timeout"), ok("0xhash")]);
     expect((await relayRpc(["a", "b"], "{}", true, timedOut.fetcher)).status).toBe(502);
     expect(timedOut.asked).toEqual(["a"]);
+  });
+  it("leaves a stalled read quickly, and gives the last RPC longer", async () => {
+    expect([0, 1, 2].map((i) => readTimeout(i, 3))).toEqual([1_500, 1_500, 8_000]);
+    const stalls = ((url: string, init: RequestInit) =>
+      url === "b" ? Promise.resolve(ok("0x1")) : new Promise((_, no) => init.signal!.addEventListener("abort", () => no(new Error("timeout"))))) as unknown as typeof fetch;
+    const t = Date.now();
+    expect((await relayRpc(["a", "b"], "{}", false, stalls)).status).toBe(200);
+    expect(Date.now() - t).toBeLessThan(3_000);
   });
   it("returns the last answer when every RPC refuses", async () => {
     expect((await relayRpc(["a", "b"], "{}", false, script([status(429), status(403)]).fetcher)).status).toBe(403);

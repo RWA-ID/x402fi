@@ -3,7 +3,7 @@ import { createPublicClient, createWalletClient, fallback, http, type PublicClie
 import { mainnet } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 import { robinhood, ROBINHOOD_RPC_DIRECT } from "@/lib/chains";
-import { PUBLIC_MAINNET_RPCS } from "@/lib/rpcRelay";
+import { PUBLIC_MAINNET_RPCS, readTimeout } from "@/lib/rpcRelay";
 import type { AppEnv } from "./env";
 
 /** Blockscout's RPC: a last resort for reads (it does not take transactions). */
@@ -37,7 +37,7 @@ export function mainnetClient(e: AppEnv): PublicClient {
   const urls = mainnetUrls(e);
   return createPublicClient({
     chain: mainnet,
-    transport: fallback(urls.map((u) => http(u, { retryCount: 0, timeout: 8_000 })), { rank: false }),
+    transport: fallback(urls.map((u, i) => http(u, { retryCount: 0, timeout: readTimeout(i, urls.length) })), { rank: false }),
   }) as PublicClient;
 }
 
